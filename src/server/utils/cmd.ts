@@ -1,59 +1,101 @@
-import childProcess from 'child_process';
+import { spawn } from 'node:child_process';
+import type { Readable } from 'node:stream';
 import { createLogger } from './logger';
 
 const CMD_DEBUG = createLogger('CMD');
+const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_OUTPUT_BYTES = 1024 * 1024;
 
-export function exec(
-  cmd: string,
-  { log }: { log: boolean | string } = { log: true }
-) {
-  if (typeof log === 'string') {
-    CMD_DEBUG(`$ ${log}`);
-  } else if (log === true) {
-    CMD_DEBUG(`$ ${cmd}`);
-  }
+type CommandOptions = {
+  input?: string;
+  timeoutMs?: number;
+};
 
-  if (process.platform !== 'linux') {
-    return Promise.resolve('');
-  }
+function runCommand(
+  file: string,
+  args: readonly string[],
+  { input, timeoutMs = DEFAULT_TIMEOUT_MS }: CommandOptions
+): Promise<string> {
+  if (process.platform !== 'linux') return Promise.resolve('');
 
-  return new Promise<string>((resolve, reject) => {
-    childProcess.exec(
-      cmd,
-      {
-        shell: 'bash',
-      },
-      (err, stdout) => {
-        if (err) return reject(err);
-        return resolve(String(stdout).trim());
+  return new Promise((resolve, reject) => {
+    // Give shell helpers and their children a group that can be stopped together.
+    const child = spawn(file, args, { detached: true });
+    const timer = setTimeout(() => {
+      stop(new Error(`Command timed out after ${timeoutMs} ms: ${file}`));
+    }, timeoutMs);
+
+    function stop(error: Error) {
+      clearTimeout(timer);
+      if (child.pid !== undefined) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+        } catch (killError) {
+          if ((killError as NodeJS.ErrnoException).code !== 'ESRCH') {
+            reject(new AggregateError([error, killError], error.message));
+            return;
+          }
+        }
       }
-    );
+      reject(error);
+    }
+
+    function collect(stream: Readable, name: string) {
+      let size = 0;
+      const chunks: Buffer[] = [];
+      stream.on('data', (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > MAX_OUTPUT_BYTES) {
+          stop(new Error(`${name} exceeded the output limit: ${file}`));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      return () => Buffer.concat(chunks).toString().trim();
+    }
+
+    const stdout = collect(child.stdout, 'stdout');
+    const stderr = collect(child.stderr, 'stderr');
+    child.once('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once('close', (code, signal) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        resolve(stdout());
+      } else {
+        const details = stderr();
+        const message = `Command failed (${signal ?? code}): ${file}`;
+        reject(new Error(details ? `${message}\n${details}` : message));
+      }
+    });
+    child.stdin.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EPIPE') stop(error);
+    });
+    child.stdin.end(input);
   });
 }
 
-type ExecFileOptions = {
-  input?: string;
-  log?: boolean;
-};
+export function exec(
+  cmd: string,
+  { log = true, timeoutMs }: { log?: boolean | string; timeoutMs?: number } = {}
+) {
+  if (typeof log === 'string') {
+    CMD_DEBUG(`$ ${log}`);
+  } else if (log) {
+    CMD_DEBUG(`$ ${cmd}`);
+  }
+  return runCommand('bash', ['-c', cmd], { timeoutMs });
+}
 
 export function execFile(
   file: string,
   args: readonly string[],
-  { input, log = true }: ExecFileOptions = {}
+  { input, log = true, timeoutMs }: CommandOptions & { log?: boolean } = {}
 ) {
   if (log) {
     CMD_DEBUG(`$ ${file} ${args.join(' ')}`);
   }
-
-  if (process.platform !== 'linux') {
-    return Promise.resolve('');
-  }
-
-  return new Promise<string>((resolve, reject) => {
-    const child = childProcess.execFile(file, args, (err, stdout) => {
-      if (err) return reject(err);
-      return resolve(stdout.trim());
-    });
-    child.stdin?.end(input);
-  });
+  return runCommand(file, args, { input, timeoutMs });
 }
