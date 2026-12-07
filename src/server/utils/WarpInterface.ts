@@ -36,6 +36,32 @@ function warpPeer(warp: WarpType, enableIpv6: boolean): IniEntries {
   ];
 }
 
+function warpPostDown(
+  {
+    name,
+    ipv4Cidr,
+    ipv6Cidr,
+  }: Pick<InterfaceType, 'name' | 'ipv4Cidr' | 'ipv6Cidr'>,
+  enableIpv6: boolean
+): string {
+  return joinShell([
+    `ip rule del from ${ipv4Cidr} lookup ${WARP_TABLE} 2>/dev/null || true`,
+    `ip route del ${ipv4Cidr} dev ${name} table ${WARP_TABLE} 2>/dev/null || true`,
+    `iptables -t nat -D POSTROUTING -s ${ipv4Cidr} -o %i -j MASQUERADE 2>/dev/null || true`,
+    `ip rule del fwmark ${WARP_FWMARK} lookup ${WARP_TABLE} 2>/dev/null || true`,
+    `iptables -t nat -D POSTROUTING -m mark --mark ${WARP_FWMARK} -o %i -j MASQUERADE 2>/dev/null || true`,
+    ...(enableIpv6
+      ? [
+          `ip -6 rule del from ${ipv6Cidr} lookup ${WARP_TABLE} 2>/dev/null || true`,
+          `ip -6 route del ${ipv6Cidr} dev ${name} table ${WARP_TABLE} 2>/dev/null || true`,
+          `ip6tables -t nat -D POSTROUTING -s ${ipv6Cidr} -o %i -j MASQUERADE 2>/dev/null || true`,
+          `ip -6 rule del fwmark ${WARP_FWMARK} lookup ${WARP_TABLE} 2>/dev/null || true`,
+          `ip6tables -t nat -D POSTROUTING -m mark --mark ${WARP_FWMARK} -o %i -j MASQUERADE 2>/dev/null || true`,
+        ]
+      : []),
+  ]);
+}
+
 class WarpInterfaceService {
   buildConfig(
     warp: WarpType,
@@ -64,20 +90,7 @@ class WarpInterfaceService {
         : []),
     ]);
 
-    const postDown = joinShell([
-      `ip rule del from ${ipv4Cidr} lookup ${WARP_TABLE} 2>/dev/null || true`,
-      `iptables -t nat -D POSTROUTING -s ${ipv4Cidr} -o %i -j MASQUERADE 2>/dev/null || true`,
-      `ip rule del fwmark ${WARP_FWMARK} lookup ${WARP_TABLE} 2>/dev/null || true`,
-      `iptables -t nat -D POSTROUTING -m mark --mark ${WARP_FWMARK} -o %i -j MASQUERADE 2>/dev/null || true`,
-      ...(enableIpv6
-        ? [
-            `ip -6 rule del from ${ipv6Cidr} lookup ${WARP_TABLE} 2>/dev/null || true`,
-            `ip6tables -t nat -D POSTROUTING -s ${ipv6Cidr} -o %i -j MASQUERADE 2>/dev/null || true`,
-            `ip -6 rule del fwmark ${WARP_FWMARK} lookup ${WARP_TABLE} 2>/dev/null || true`,
-            `ip6tables -t nat -D POSTROUTING -m mark --mark ${WARP_FWMARK} -o %i -j MASQUERADE 2>/dev/null || true`,
-          ]
-        : []),
-    ]);
+    const postDown = warpPostDown(wgInterface, enableIpv6);
 
     return renderIni([
       [
@@ -110,17 +123,6 @@ class WarpInterfaceService {
     ]);
   }
 
-  async #writeConfig() {
-    const [warp, wgInterface] = await Promise.all([
-      Database.warp.get(),
-      Database.interfaces.get(),
-    ]);
-
-    const config = this.buildConfig(warp, wgInterface, !WG_ENV.DISABLE_IPV6);
-
-    await fs.writeFile(WARP_CONFIG_PATH, config, { mode: 0o600 });
-  }
-
   async #up() {
     await exec(`wg-quick up ${WARP_INTERFACE}`, {
       timeoutMs: WG_QUICK_TIMEOUT_MS,
@@ -128,9 +130,57 @@ class WarpInterfaceService {
   }
 
   async #down() {
-    await exec(`wg-quick down ${WARP_INTERFACE}`, {
-      timeoutMs: WG_QUICK_TIMEOUT_MS,
-    }).catch(() => {});
+    await exec(
+      `if ip link show dev ${WARP_INTERFACE} >/dev/null 2>&1; then wg-quick down ${WARP_INTERFACE}; fi`,
+      { timeoutMs: WG_QUICK_TIMEOUT_MS }
+    );
+  }
+
+  async #activate(
+    warp: WarpType,
+    wgInterface: InterfaceType,
+    failureMessage: string,
+    restoreTunnel: boolean,
+    commit?: () => Promise<unknown>
+  ) {
+    const enableIpv6 = !WG_ENV.DISABLE_IPV6;
+    const config = this.buildConfig(warp, wgInterface, enableIpv6);
+    const previous = await fs
+      .readFile(WARP_CONFIG_PATH, 'utf8')
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error;
+        return null;
+      });
+
+    try {
+      await this.#down();
+      await fs.writeFile(WARP_CONFIG_PATH, config, { mode: 0o600 });
+      await this.#up();
+      if (!(await this.#healthCheck())) throw new Error(failureMessage);
+      await commit?.();
+    } catch (error) {
+      try {
+        try {
+          await this.#down();
+        } finally {
+          // A failed wg-quick up can remove the device without running PostDown.
+          await exec(
+            warpPostDown(wgInterface, enableIpv6).replaceAll(
+              '%i',
+              WARP_INTERFACE
+            )
+          );
+        }
+      } finally {
+        if (previous === null) {
+          await fs.rm(WARP_CONFIG_PATH, { force: true });
+        } else {
+          await fs.writeFile(WARP_CONFIG_PATH, previous, { mode: 0o600 });
+          if (restoreTunnel) await this.#up();
+        }
+      }
+      throw error;
+    }
   }
 
   async #latestHandshakeTs(): Promise<number> {
@@ -198,17 +248,20 @@ class WarpInterfaceService {
       throw new Error('WARP is not registered');
     }
 
-    await this.#down();
-    await this.#writeConfig();
-    await this.#up();
-
-    const healthy = await this.#healthCheck();
-    if (!healthy) {
-      await this.#down();
-      await Database.interfaces.update({ egressMode: 'wan' });
-      throw new Error(
-        'WARP tunnel did not establish: endpoint UDP 2408 may be blocked by your provider'
+    const [warp, wgInterface] = await Promise.all([
+      Database.warp.get(),
+      Database.interfaces.get(),
+    ]);
+    try {
+      await this.#activate(
+        warp,
+        wgInterface,
+        'WARP tunnel did not establish: endpoint UDP 2408 may be blocked by your provider',
+        false
       );
+    } catch (error) {
+      await Database.interfaces.update({ egressMode: 'wan' });
+      throw error;
     }
 
     WARP_DEBUG('WARP interface is up and healthy');
@@ -271,30 +324,13 @@ class WarpInterfaceService {
 
     const wasActive = wgInterface.egressMode === 'warp' && wgInterface.enabled;
 
-    const enableIpv6 = !WG_ENV.DISABLE_IPV6;
-    const testConfig = this.buildConfig(
+    await this.#activate(
       { ...warpRow, ...data },
       wgInterface,
-      enableIpv6
+      'WARP handshake failed: endpoint may be unreachable or blocked',
+      wasActive,
+      () => Database.warp.update(data)
     );
-
-    await this.#down();
-    await fs.writeFile(WARP_CONFIG_PATH, testConfig, { mode: 0o600 });
-    await this.#up();
-
-    const healthy = await this.#healthCheck();
-    if (!healthy) {
-      await this.#down();
-      if (wasActive) {
-        await this.#writeConfig().catch(() => {});
-        await this.#up().catch(() => {});
-      }
-      throw new Error(
-        'WARP handshake failed: endpoint may be unreachable or blocked'
-      );
-    }
-
-    await Database.warp.update(data);
     WARP_DEBUG('WARP config imported and interface is up');
   }
 
@@ -315,7 +351,7 @@ class WarpInterfaceService {
   }
 
   async Shutdown() {
-    await this.#down();
+    await this.#down().catch((error) => WARP_DEBUG(error));
   }
 }
 
