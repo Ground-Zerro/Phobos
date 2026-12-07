@@ -17,14 +17,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test('retries a failed spawn without treating a subsequent stale event as a new failure', async () => {
+test('recovers from a failed spawn and a failed reconcile without retrying stale events', async () => {
   vi.useFakeTimers();
+  const presets = [{ id: 1, mode: 'WIREGUARD', masking: 'NONE' }];
+  const list = vi.fn().mockResolvedValue(presets);
+  list
+    .mockResolvedValueOnce(presets)
+    .mockRejectedValueOnce(new Error('database busy'));
   vi.stubGlobal('Database', {
     interfaces: { get: async () => ({ port: 51820 }) },
     clients: { getSocks5PresetMembers: async () => [] },
-    obfuscatorPresets: {
-      list: async () => [{ id: 1, mode: 'WIREGUARD', masking: 'NONE' }],
-    },
+    obfuscatorPresets: { list },
   });
   const first = new ChildProcess();
   const next = new ChildProcess();
@@ -36,9 +39,12 @@ test('retries a failed spawn without treating a subsequent stale event as a new 
   await Obfuscator.applyAll();
   first.emit('error', new Error('spawn failed'));
   await vi.advanceTimersByTimeAsync(2000);
+  expect(spawnPreset).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(2000);
   expect(spawnPreset).toHaveBeenCalledTimes(2);
 
   first.emit('exit', 1, null);
   await vi.advanceTimersByTimeAsync(2000);
   expect(spawnPreset).toHaveBeenCalledTimes(2);
+  expect(list).toHaveBeenCalledTimes(3);
 });

@@ -200,9 +200,10 @@ class ObfuscatorService {
     if (this.#stopping || this.#reconcileTimer) return;
     this.#reconcileTimer = setTimeout(() => {
       this.#reconcileTimer = null;
-      this.applyAll().catch((err) =>
-        OBFUSCATOR_DEBUG(`reconcile failed: ${(err as Error).message}`)
-      );
+      this.applyAll().catch((err) => {
+        OBFUSCATOR_DEBUG(`reconcile failed: ${(err as Error).message}`);
+        this.#scheduleReconcile();
+      });
     }, delayMs);
     this.#reconcileTimer.unref();
   }
