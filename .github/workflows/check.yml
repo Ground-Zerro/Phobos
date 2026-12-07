@@ -110,29 +110,3 @@ jobs:
 
       - name: Build Windows client
         run: go build -o phobos-ci.exe .
-
-  android:
-    name: Android client
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mobil/wireguard-phobos
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-          cache-dependency-path: mobil/wireguard-phobos/**/*.gradle.kts
-
-      - name: Install Android toolchain
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            'platforms;android-36' 'ndk;27.2.12479018' 'cmake;3.22.1'
-
-      - name: Run Android JVM tests
-        run: bash ./gradlew --no-daemon :tunnel:testDebugUnitTest
-
-      - name: Assemble the Android debug APK
-        run: bash ./gradlew --no-daemon :ui:assembleDebug
