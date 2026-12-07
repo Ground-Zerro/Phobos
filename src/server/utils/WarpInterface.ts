@@ -19,6 +19,17 @@ const WARP_ONLINE_FLOOR_S = 135;
 const CONNECTIVITY_TIMEOUT_S = 5;
 const CONNECTIVITY_PROBE_URL = 'http://cp.cloudflare.com/generate_204';
 
+export async function attemptWarpRollback(
+  step: string,
+  restore: () => Promise<unknown>
+): Promise<void> {
+  try {
+    await restore();
+  } catch (error) {
+    console.warn(`WARP rollback failed (${step}):`, error);
+  }
+}
+
 function warpAddress(warp: WarpType, enableIpv6: boolean) {
   return (
     `${warp.addressV4}/32` +
@@ -159,26 +170,21 @@ class WarpInterfaceService {
       if (!(await this.#healthCheck())) throw new Error(failureMessage);
       await commit?.();
     } catch (error) {
-      try {
-        try {
-          await this.#down();
-        } finally {
-          // A failed wg-quick up can remove the device without running PostDown.
-          await exec(
-            warpPostDown(wgInterface, enableIpv6).replaceAll(
-              '%i',
-              WARP_INTERFACE
-            )
-          );
-        }
-      } finally {
+      await attemptWarpRollback('bring tunnel down', () => this.#down());
+      // A failed wg-quick up can remove the device without running PostDown.
+      await attemptWarpRollback('remove routing rules', () =>
+        exec(
+          warpPostDown(wgInterface, enableIpv6).replaceAll('%i', WARP_INTERFACE)
+        )
+      );
+      await attemptWarpRollback('restore configuration', async () => {
         if (previous === null) {
           await fs.rm(WARP_CONFIG_PATH, { force: true });
         } else {
           await fs.writeFile(WARP_CONFIG_PATH, previous, { mode: 0o600 });
           if (restoreTunnel) await this.#up();
         }
-      }
+      });
       throw error;
     }
   }
@@ -260,7 +266,9 @@ class WarpInterfaceService {
         false
       );
     } catch (error) {
-      await Database.interfaces.update({ egressMode: 'wan' });
+      await attemptWarpRollback('restore WAN mode', () =>
+        Database.interfaces.update({ egressMode: 'wan' })
+      );
       throw error;
     }
 

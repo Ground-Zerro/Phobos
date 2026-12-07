@@ -1,3 +1,4 @@
+import { attemptWarpRollback } from '../../../utils/WarpInterface';
 import { InterfaceUpdateSchema } from '#db/repositories/interface/types';
 
 export default definePermissionEventHandler(
@@ -39,6 +40,7 @@ export default definePermissionEventHandler(
 
     await Database.interfaces.update(data);
     PhobosPackage.invalidate();
+
     const egressChanged = data.egressMode !== prev.egressMode;
     try {
       await WireGuard.saveConfig();
@@ -51,7 +53,9 @@ export default definePermissionEventHandler(
       }
     } catch (error) {
       if (egressChanged) {
-        await Database.interfaces.update({ egressMode: prev.egressMode });
+        await attemptWarpRollback('restore previous egress mode', () =>
+          Database.interfaces.update({ egressMode: prev.egressMode })
+        );
       }
       throw error;
     }
