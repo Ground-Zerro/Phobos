@@ -52,3 +52,82 @@ jobs:
 
       - name: Run unit tests
         run: pnpm test:unit
+
+  native:
+    name: ShellCheck and native obfuscator
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Run ShellCheck on project scripts
+        run: |
+          git ls-files -z -- '*.sh' '*.sh.template' 'docker/s6-rc.d/*/run' \
+            ':!mobil/wireguard-phobos/tunnel/tools/*' |
+            xargs -0 shellcheck --severity=error
+
+      - name: Build and smoke-test the Linux executable
+        run: |
+          make -C src/phobos-obfuscator -j2 all
+          src/phobos-obfuscator/wg-obfuscator --help
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: windows/go.mod
+          cache-dependency-path: windows/go.sum
+
+      - name: Run C and Go protocol compatibility tests
+        working-directory: windows
+        env:
+          CGO_ENABLED: "1"
+        run: go test -tags phoboscref ./phobos/...
+
+  windows:
+    name: Windows client
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+        working-directory: windows
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: windows/go.mod
+          cache-dependency-path: windows/go.sum
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Run Windows tests
+        run: go test ./phobos/... ./conf/... ./ui/syntax/
+
+      - name: Build Windows client
+        run: go build -o phobos-ci.exe .
+
+  android:
+    name: Android client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobil/wireguard-phobos
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: mobil/wireguard-phobos/**/*.gradle.kts
+
+      - name: Install Android toolchain
+        run: sdkmanager 'platforms;android-36' 'ndk;27.2.12479018' 'cmake;3.22.1'
+
+      - name: Run Android tests and assemble the debug APK
+        run: bash ./gradlew --no-daemon :tunnel:testDebugUnitTest :ui:assembleDebug

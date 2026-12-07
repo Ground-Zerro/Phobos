@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 detect_router_platform() {
   if command -v ndmc >/dev/null 2>&1 || [ -d /opt/etc/ndm ]; then
     echo "keenetic"

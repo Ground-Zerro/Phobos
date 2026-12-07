@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 stop_existing_instance() {
   if [ -f "/opt/etc/init.d/${OBF_INIT_NAME}" ]; then
     /opt/etc/init.d/${OBF_INIT_NAME} stop >/dev/null 2>&1 || true
