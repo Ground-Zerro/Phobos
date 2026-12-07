@@ -135,6 +135,13 @@ class ObfuscatorService {
 
     child.on('error', (err) => {
       OBFUSCATOR_DEBUG(`preset ${preset.id} spawn error: ${err.message}`);
+      if (
+        child.pid === undefined &&
+        this.#processes.get(preset.id)?.child === child
+      ) {
+        this.#processes.delete(preset.id);
+        this.#scheduleReconcile();
+      }
     });
   }
 
