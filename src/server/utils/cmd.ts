@@ -4,6 +4,7 @@ import { createLogger } from './logger';
 
 const CMD_DEBUG = createLogger('CMD');
 const DEFAULT_TIMEOUT_MS = 30_000;
+const OUTPUT_DRAIN_MS = 100;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 
 type CommandOptions = {
@@ -21,13 +22,25 @@ function runCommand(
   return new Promise((resolve, reject) => {
     // Give shell helpers and their children a group that can be stopped together.
     const child = spawn(file, args, { detached: true });
+    let exited = false;
+    let stopped = false;
+    let drainTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       stop(new Error(`Command timed out after ${timeoutMs} ms: ${file}`));
     }, timeoutMs);
 
+    function closeOutput() {
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }
+
     function stop(error: Error) {
+      if (stopped) return;
+      stopped = true;
       clearTimeout(timer);
-      if (child.pid !== undefined) {
+      clearTimeout(drainTimer);
+      closeOutput();
+      if (!exited && child.pid !== undefined) {
         try {
           process.kill(-child.pid, 'SIGKILL');
         } catch (killError) {
@@ -60,8 +73,15 @@ function runCommand(
       clearTimeout(timer);
       reject(error);
     });
+    child.once('exit', () => {
+      exited = true;
+      clearTimeout(timer);
+      // Background jobs can inherit stdout and stderr after the command exits.
+      if (!stopped) drainTimer = setTimeout(closeOutput, OUTPUT_DRAIN_MS);
+    });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
+      clearTimeout(drainTimer);
       if (code === 0) {
         resolve(stdout());
       } else {

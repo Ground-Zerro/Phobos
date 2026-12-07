@@ -39,3 +39,27 @@ test('stops a shell command and its descendant at the deadline', async () => {
     await rm(directory, { force: true, recursive: true });
   }
 });
+
+test('returns foreground output without stopping a background job that inherits its pipes', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phobos-background-'));
+  try {
+    const marker = join(directory, 'background-finished');
+    await expect(
+      execFile(
+        'bash',
+        ['-c', '(sleep 0.75; touch "$1") & printf "ready\\n"', 'test', marker],
+        {
+          timeoutMs: 350,
+        }
+      )
+    ).resolves.toBe('ready');
+    await vi.waitFor(
+      async () => {
+        expect(await readdir(directory)).toEqual(['background-finished']);
+      },
+      { timeout: 2000 }
+    );
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+});
