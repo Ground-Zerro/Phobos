@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { Socket } from 'node:net';
 import type { Readable } from 'node:stream';
 import { createLogger } from './logger';
 
@@ -23,30 +24,42 @@ function runCommand(
     // Give shell helpers and their children a group that can be stopped together.
     const child = spawn(file, args, { detached: true });
     let exited = false;
-    let stopped = false;
+    let settled = false;
     let drainTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       stop(new Error(`Command timed out after ${timeoutMs} ms: ${file}`));
     }, timeoutMs);
 
-    function closeOutput() {
-      child.stdout.destroy();
-      child.stderr.destroy();
+    function settle() {
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(drainTimer);
+    }
+
+    function unrefOutput() {
+      // Keep inherited pipes readable without keeping Node alive for the daemon.
+      if (child.stdout instanceof Socket) child.stdout.unref();
+      if (child.stderr instanceof Socket) child.stderr.unref();
     }
 
     function stop(error: Error) {
-      if (stopped) return;
-      stopped = true;
-      clearTimeout(timer);
-      clearTimeout(drainTimer);
-      closeOutput();
-      if (!exited && child.pid !== undefined) {
-        try {
-          process.kill(-child.pid, 'SIGKILL');
-        } catch (killError) {
-          if ((killError as NodeJS.ErrnoException).code !== 'ESRCH') {
-            reject(new AggregateError([error, killError], error.message));
-            return;
+      if (settled) return;
+      settle();
+      stdout();
+      stderr();
+      if (exited) {
+        unrefOutput();
+      } else {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        if (child.pid !== undefined) {
+          try {
+            process.kill(-child.pid, 'SIGKILL');
+          } catch (killError) {
+            if ((killError as NodeJS.ErrnoException).code !== 'ESRCH') {
+              reject(new AggregateError([error, killError], error.message));
+              return;
+            }
           }
         }
       }
@@ -57,6 +70,7 @@ function runCommand(
       let size = 0;
       const chunks: Buffer[] = [];
       stream.on('data', (chunk: Buffer) => {
+        if (settled) return;
         size += chunk.length;
         if (size > MAX_OUTPUT_BYTES) {
           stop(new Error(`${name} exceeded the output limit: ${file}`));
@@ -64,32 +78,38 @@ function runCommand(
         }
         chunks.push(chunk);
       });
-      return () => Buffer.concat(chunks).toString().trim();
+      return () => {
+        const output = Buffer.concat(chunks).toString().trim();
+        chunks.length = 0;
+        return output;
+      };
     }
 
     const stdout = collect(child.stdout, 'stdout');
     const stderr = collect(child.stderr, 'stderr');
-    child.once('error', (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.once('exit', () => {
+    child.once('error', stop);
+    child.once('exit', (code, signal) => {
       exited = true;
       clearTimeout(timer);
       // Background jobs can inherit stdout and stderr after the command exits.
-      if (!stopped) drainTimer = setTimeout(closeOutput, OUTPUT_DRAIN_MS);
+      if (!settled)
+        drainTimer = setTimeout(() => finish(code, signal), OUTPUT_DRAIN_MS);
     });
-    child.once('close', (code, signal) => {
-      clearTimeout(timer);
-      clearTimeout(drainTimer);
+    child.once('close', finish);
+
+    function finish(code: number | null, signal: NodeJS.Signals | null) {
+      if (settled) return;
+      settle();
+      unrefOutput();
+      const output = stdout();
+      const details = stderr();
       if (code === 0) {
-        resolve(stdout());
+        resolve(output);
       } else {
-        const details = stderr();
         const message = `Command failed (${signal ?? code}): ${file}`;
         reject(new Error(details ? `${message}\n${details}` : message));
       }
-    });
+    }
     child.stdin.on('error', (error: NodeJS.ErrnoException) => {
       if (error.code !== 'EPIPE') stop(error);
     });

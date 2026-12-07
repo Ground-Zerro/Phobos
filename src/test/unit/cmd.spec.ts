@@ -47,7 +47,12 @@ test('returns foreground output without stopping a background job that inherits 
     await expect(
       execFile(
         'bash',
-        ['-c', '(sleep 0.75; touch "$1") & printf "ready\\n"', 'test', marker],
+        [
+          '-c',
+          '(sleep 0.75; printf "background\\n" >&2 && touch "$1") & printf "ready\\n"',
+          'test',
+          marker,
+        ],
         {
           timeoutMs: 350,
         }
