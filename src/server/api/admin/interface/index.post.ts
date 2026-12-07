@@ -38,6 +38,7 @@ export default definePermissionEventHandler(
     }
 
     await Database.interfaces.update(data);
+    PhobosPackage.invalidate();
     await WireGuard.saveConfig();
 
     if (data.egressMode === 'warp' && prev.egressMode !== 'warp') {
@@ -56,8 +57,6 @@ export default definePermissionEventHandler(
     if (publicIpChanged) {
       await Obfuscator.applyAll();
     }
-
-    PhobosPackage.invalidate();
 
     return { success: true };
   }

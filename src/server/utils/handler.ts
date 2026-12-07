@@ -103,8 +103,8 @@ export const defineClientHandler = <TRes extends EventHandlerResponse>(
   );
 
 export async function refreshObfuscation() {
-  await Obfuscator.applyAll();
   PhobosPackage.invalidate();
+  await Obfuscator.applyAll();
 }
 
 export const definePresetMutation = <T>(

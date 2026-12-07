@@ -136,6 +136,7 @@ async function loadStaticAssets(): Promise<StaticAssets> {
 
 class PhobosPackageService {
   #cache = new Map<ID, Buffer>();
+  #pending = new Map<ID, Promise<Buffer>>();
   #assets: Promise<StaticAssets> | null = null;
 
   #staticAssets(): Promise<StaticAssets> {
@@ -167,6 +168,26 @@ class PhobosPackageService {
     const cached = this.#cached(clientId);
     if (cached) return cached;
 
+    const pending = this.#pending.get(clientId);
+    if (pending) return pending;
+
+    const building = this.#build(clientId)
+      .then((archive) => {
+        if (this.#pending.get(clientId) === building) {
+          this.#remember(clientId, archive);
+        }
+        return archive;
+      })
+      .finally(() => {
+        if (this.#pending.get(clientId) === building) {
+          this.#pending.delete(clientId);
+        }
+      });
+    this.#pending.set(clientId, building);
+    return building;
+  }
+
+  async #build(clientId: ID): Promise<Buffer> {
     const iface = await Database.interfaces.get();
     const userConfig = await Database.userConfigs.get();
     const client = await Database.clients.get(clientId);
@@ -238,7 +259,6 @@ class PhobosPackageService {
     pack.finalize();
 
     const gzipped = await streamToBuffer(pack.pipe(createGzip()));
-    this.#remember(clientId, gzipped);
     PACKAGE_DEBUG(
       `built ${preset.mode} package for client ${clientId} (${gzipped.length} B)`
     );
@@ -248,9 +268,11 @@ class PhobosPackageService {
   invalidate(clientId?: ID): void {
     if (clientId === undefined) {
       this.#cache.clear();
+      this.#pending.clear();
       PACKAGE_DEBUG('cache fully invalidated');
     } else {
       this.#cache.delete(clientId);
+      this.#pending.delete(clientId);
       PACKAGE_DEBUG(`cache invalidated for client ${clientId}`);
     }
   }

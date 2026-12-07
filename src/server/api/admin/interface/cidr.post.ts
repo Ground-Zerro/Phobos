@@ -10,9 +10,9 @@ export default definePermissionEventHandler(
     );
 
     await Database.interfaces.updateCidr(data);
+    PhobosPackage.invalidate();
     await WireGuard.Restart();
     await WarpInterface.reapply();
-    PhobosPackage.invalidate();
     return { success: true };
   }
 );
