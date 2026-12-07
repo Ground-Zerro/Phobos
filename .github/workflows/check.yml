@@ -127,7 +127,9 @@ jobs:
           cache-dependency-path: mobil/wireguard-phobos/**/*.gradle.kts
 
       - name: Install Android toolchain
-        run: sdkmanager 'platforms;android-36' 'ndk;27.2.12479018' 'cmake;3.22.1'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-36' 'ndk;27.2.12479018' 'cmake;3.22.1'
 
       - name: Run Android tests and assemble the debug APK
         run: bash ./gradlew --no-daemon :tunnel:testDebugUnitTest :ui:assembleDebug
