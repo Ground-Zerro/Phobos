@@ -6,6 +6,7 @@ export default defineEventHandler(async (event) => {
     url.pathname.startsWith('/_i18n/') ||
     url.pathname.startsWith('/_nuxt/') ||
     url.pathname.startsWith('/__nuxt') ||
+    url.pathname === '/healthz' ||
     url.pathname === '/favicon.ico'
   ) {
     return;
