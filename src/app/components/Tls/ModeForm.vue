@@ -9,7 +9,7 @@
         :class="
           mode === opt.value
             ? 'border-accent-line bg-accent-soft text-ink-1 shadow-card-active'
-            : 'hover:bg-surface-3/60 border-line bg-surface-1 text-ink-2 hover:border-line-strong'
+            : 'border-line bg-surface-1 text-ink-2 hover:border-line-strong hover:bg-surface-3/60'
         "
         @click="mode = opt.value"
       >
@@ -21,7 +21,7 @@
             class="h-4 w-4 shrink-0 rounded-full border-2 transition-colors"
             :class="
               mode === opt.value
-                ? 'ring-accent/25 border-accent bg-accent ring-2'
+                ? 'border-accent bg-accent ring-2 ring-accent/25'
                 : 'border-line-strong bg-transparent'
             "
           />

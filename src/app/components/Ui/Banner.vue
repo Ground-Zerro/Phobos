@@ -10,7 +10,7 @@
       />
     </div>
     <h1 class="text-3xl font-bold tracking-tight text-ink-1">
-      Phobos<span class="text-accent">WG</span>
+      Phobos<span class="text-accent-ink">WG</span>
     </h1>
   </div>
 </template>

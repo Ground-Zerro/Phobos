@@ -8,7 +8,7 @@
       v-if="status === 'pending'"
       class="flex items-center gap-2 text-sm text-ink-3"
     >
-      <IconsLoading class="size-4 animate-spin text-accent" />
+      <IconsLoading class="size-4 animate-spin text-accent-ink" />
       <span>{{ $t('general.loading') }}</span>
     </div>
 

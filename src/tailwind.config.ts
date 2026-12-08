@@ -1,6 +1,8 @@
 import type { Config } from 'tailwindcss';
 import tailwindForms from '@tailwindcss/forms';
 
+const withAlpha = (variable: string) => `rgb(var(${variable}) / <alpha-value>)`;
+
 export default {
   darkMode: 'selector',
   content: [],
@@ -16,54 +18,54 @@ export default {
     },
     extend: {
       colors: {
-        canvas: 'var(--bg-canvas)',
+        canvas: withAlpha('--bg-canvas-rgb'),
         surface: {
-          1: 'var(--bg-1)',
-          2: 'var(--bg-2)',
-          3: 'var(--bg-3)',
-          inset: 'var(--bg-inset)',
+          1: withAlpha('--bg-1-rgb'),
+          2: withAlpha('--bg-2-rgb'),
+          3: withAlpha('--bg-3-rgb'),
+          inset: withAlpha('--bg-inset-rgb'),
         },
         ink: {
-          1: 'var(--text-1)',
-          2: 'var(--text-2)',
-          3: 'var(--text-3)',
-          4: 'var(--text-4)',
+          1: withAlpha('--text-1-rgb'),
+          2: withAlpha('--text-2-rgb'),
+          3: withAlpha('--text-3-rgb'),
+          4: withAlpha('--text-4-rgb'),
         },
         line: {
-          DEFAULT: 'var(--border)',
-          strong: 'var(--border-strong)',
-          card: 'var(--card-border)',
+          DEFAULT: withAlpha('--border-rgb'),
+          strong: withAlpha('--border-strong-rgb'),
+          card: withAlpha('--card-border-rgb'),
         },
         accent: {
-          DEFAULT: 'var(--accent)',
-          hover: 'var(--accent-hover)',
-          ink: 'var(--accent-ink)',
+          DEFAULT: withAlpha('--accent-rgb'),
+          hover: withAlpha('--accent-hover-rgb'),
+          ink: withAlpha('--accent-ink-rgb'),
           soft: 'var(--accent-soft)',
           line: 'var(--accent-line)',
-          on: 'var(--on-accent)',
+          on: withAlpha('--on-accent-rgb'),
         },
         success: {
-          DEFAULT: 'var(--success)',
-          ink: 'var(--success-ink)',
+          DEFAULT: withAlpha('--success-rgb'),
+          ink: withAlpha('--success-ink-rgb'),
           soft: 'var(--success-soft)',
           line: 'var(--success-line)',
         },
         info: {
-          DEFAULT: 'var(--info)',
-          ink: 'var(--info-ink)',
+          DEFAULT: withAlpha('--info-rgb'),
+          ink: withAlpha('--info-ink-rgb'),
           soft: 'var(--info-soft)',
           line: 'var(--info-line)',
         },
         warn: {
-          DEFAULT: 'var(--warn)',
-          ink: 'var(--warn-ink)',
+          DEFAULT: withAlpha('--warn-rgb'),
+          ink: withAlpha('--warn-ink-rgb'),
           soft: 'var(--warn-soft)',
           line: 'var(--warn-line)',
         },
         danger: {
-          DEFAULT: 'var(--danger)',
-          hover: 'var(--danger-hover)',
-          ink: 'var(--danger-ink)',
+          DEFAULT: withAlpha('--danger-rgb'),
+          hover: withAlpha('--danger-hover-rgb'),
+          ink: withAlpha('--danger-ink-rgb'),
           soft: 'var(--danger-soft)',
           line: 'var(--danger-line)',
         },

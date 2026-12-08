@@ -45,7 +45,7 @@
         </div>
 
         <div
-          class="bg-surface-2/80 flex items-center gap-1.5 rounded-hr-s border border-line px-2 py-1"
+          class="flex items-center gap-1.5 rounded-hr-s border border-line bg-surface-2/80 px-2 py-1"
         >
           <div class="flex items-center pr-1.5">
             <ClientCardSwitch :client="client" />

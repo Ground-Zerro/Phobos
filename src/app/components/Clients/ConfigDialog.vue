@@ -17,7 +17,7 @@
         <BaseCodeBlock :code="config" />
       </div>
       <div v-else class="flex items-center justify-center py-8 text-ink-3">
-        <IconsLoading class="size-5 animate-spin text-accent" />
+        <IconsLoading class="size-5 animate-spin text-accent-ink" />
         <span class="ml-2 text-sm">{{ $t('general.loading') }}</span>
       </div>
     </template>

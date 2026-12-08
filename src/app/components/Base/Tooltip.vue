@@ -2,7 +2,7 @@
   <TooltipProvider :delay-duration="200">
     <TooltipRoot :open="open" @update:open="open = $event">
       <TooltipTrigger
-        class="focus-visible:ring-accent/40 ml-1.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-ink-4 outline-none transition-colors hover:bg-surface-3 hover:text-accent-ink focus-visible:ring-2"
+        class="ml-1.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-ink-4 outline-none transition-colors hover:bg-surface-3 hover:text-accent-ink focus-visible:ring-2 focus-visible:ring-accent/40"
         as-child
       >
         <button type="button" @click="open = !open">

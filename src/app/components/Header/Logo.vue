@@ -1,7 +1,7 @@
 <template>
   <NuxtLink
     to="/"
-    class="group inline-flex items-center gap-3 text-ink-1 no-underline transition-opacity hover:opacity-90"
+    class="group inline-flex min-w-0 items-center gap-2.5 text-ink-1 no-underline transition-opacity hover:opacity-90 sm:gap-3"
   >
     <span
       class="flex h-9 w-9 shrink-0 items-center justify-center rounded-hr-s border border-line bg-surface-1 p-1.5 shadow-card"
@@ -12,13 +12,15 @@
         class="h-full w-full object-contain"
       />
     </span>
-    <span class="flex flex-col leading-none">
-      <span class="text-[20px] font-bold tracking-tight text-ink-1">
-        Phobos<span class="text-accent">WG</span>
+    <span class="flex min-w-0 flex-col leading-none">
+      <span
+        class="truncate text-[19px] font-bold tracking-tight text-ink-1 sm:text-[20px]"
+      >
+        Phobos<span class="text-accent-ink">WG</span>
       </span>
       <span
         v-if="globalStore.information?.currentRelease"
-        class="mt-1 font-mono text-[10.5px] font-medium text-ink-3"
+        class="mt-1 truncate font-mono text-[10.5px] font-medium text-ink-3"
       >
         {{ globalStore.information.currentRelease }}
       </span>

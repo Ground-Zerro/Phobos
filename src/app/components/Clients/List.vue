@@ -3,7 +3,7 @@
     <div
       v-for="client in clientsStore.clients"
       :key="client.id"
-      class="hover:bg-surface-2/50 relative overflow-hidden transition-colors"
+      class="relative overflow-hidden transition-colors hover:bg-surface-2/50"
     >
       <ClientCard :client="client" />
     </div>

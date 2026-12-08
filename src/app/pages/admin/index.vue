@@ -9,7 +9,7 @@
         v-for="item in sections"
         :key="item.id"
         :to="`/admin/${item.id}`"
-        class="hr-subcard hover:bg-surface-3/70 group flex items-center gap-3.5 p-4 no-underline transition-all duration-150 hover:border-accent-line"
+        class="hr-subcard group flex items-center gap-3.5 p-4 no-underline transition-all duration-150 hover:border-accent-line hover:bg-surface-3/70"
       >
         <span
           class="flex h-10 w-10 shrink-0 items-center justify-center rounded-hr-s border border-line bg-surface-1 text-ink-3 transition-colors group-hover:border-accent-line group-hover:bg-accent-soft group-hover:text-accent-ink"
