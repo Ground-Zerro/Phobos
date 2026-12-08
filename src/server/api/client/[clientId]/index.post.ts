@@ -6,8 +6,8 @@ export default defineClientHandler('update', async ({ event, client }) => {
     validateZod(ClientUpdateSchema, event)
   );
   await Database.clients.update(client.id, data);
+  PhobosPackage.invalidate(client.id);
   await WireGuard.saveConfig();
   await Obfuscator.applyAll();
-  PhobosPackage.invalidate(client.id);
   return { success: true };
 });

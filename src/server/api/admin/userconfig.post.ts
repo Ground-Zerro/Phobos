@@ -9,6 +9,7 @@ export default definePermissionEventHandler(
       validateZod(UserConfigUpdateSchema, event)
     );
     await Database.userConfigs.update(data);
+    PhobosPackage.invalidate();
     await WireGuard.saveConfig();
     return { success: true };
   }
