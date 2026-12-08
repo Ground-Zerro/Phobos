@@ -1,4 +1,3 @@
-import { attemptWarpRollback } from '../../../utils/WarpInterface';
 import { InterfaceUpdateSchema } from '#db/repositories/interface/types';
 
 export default definePermissionEventHandler(

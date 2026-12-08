@@ -19,6 +19,14 @@ const WARP_ONLINE_FLOOR_S = 135;
 const CONNECTIVITY_TIMEOUT_S = 5;
 const CONNECTIVITY_PROBE_URL = 'http://cp.cloudflare.com/generate_204';
 
+class WarpHandshakeError extends Error {
+  constructor() {
+    super(
+      'WARP handshake failed: the endpoint did not answer over WireGuard (blocked on the network path or not served by Cloudflare for this network)'
+    );
+  }
+}
+
 export async function attemptWarpRollback(
   step: string,
   restore: () => Promise<unknown>
@@ -84,18 +92,22 @@ class WarpInterfaceService {
       `ip route replace ${ipv4Cidr} dev ${name} table ${WARP_TABLE}`,
       `ip rule del from ${ipv4Cidr} lookup ${WARP_TABLE} 2>/dev/null || true`,
       `ip rule add from ${ipv4Cidr} lookup ${WARP_TABLE}`,
+      `iptables -t nat -D POSTROUTING -s ${ipv4Cidr} -o %i -j MASQUERADE 2>/dev/null || true`,
       `iptables -t nat -A POSTROUTING -s ${ipv4Cidr} -o %i -j MASQUERADE`,
       `ip rule del fwmark ${WARP_FWMARK} lookup ${WARP_TABLE} 2>/dev/null || true`,
       `ip rule add fwmark ${WARP_FWMARK} lookup ${WARP_TABLE}`,
+      `iptables -t nat -D POSTROUTING -m mark --mark ${WARP_FWMARK} -o %i -j MASQUERADE 2>/dev/null || true`,
       `iptables -t nat -A POSTROUTING -m mark --mark ${WARP_FWMARK} -o %i -j MASQUERADE`,
       ...(enableIpv6
         ? [
             `ip -6 route replace ${ipv6Cidr} dev ${name} table ${WARP_TABLE}`,
             `ip -6 rule del from ${ipv6Cidr} lookup ${WARP_TABLE} 2>/dev/null || true`,
             `ip -6 rule add from ${ipv6Cidr} lookup ${WARP_TABLE}`,
+            `ip6tables -t nat -D POSTROUTING -s ${ipv6Cidr} -o %i -j MASQUERADE 2>/dev/null || true`,
             `ip6tables -t nat -A POSTROUTING -s ${ipv6Cidr} -o %i -j MASQUERADE`,
             `ip -6 rule del fwmark ${WARP_FWMARK} lookup ${WARP_TABLE} 2>/dev/null || true`,
             `ip -6 rule add fwmark ${WARP_FWMARK} lookup ${WARP_TABLE}`,
+            `ip6tables -t nat -D POSTROUTING -m mark --mark ${WARP_FWMARK} -o %i -j MASQUERADE 2>/dev/null || true`,
             `ip6tables -t nat -A POSTROUTING -m mark --mark ${WARP_FWMARK} -o %i -j MASQUERADE`,
           ]
         : []),
@@ -142,7 +154,7 @@ class WarpInterfaceService {
 
   async #down() {
     await exec(
-      `if ip link show dev ${WARP_INTERFACE} >/dev/null 2>&1; then wg-quick down ${WARP_INTERFACE}; fi`,
+      `if ip link show dev ${WARP_INTERFACE} >/dev/null 2>&1; then if [ -f ${WARP_CONFIG_PATH} ]; then wg-quick down ${WARP_INTERFACE}; else ip link del dev ${WARP_INTERFACE}; fi; fi`,
       { timeoutMs: WG_QUICK_TIMEOUT_MS }
     );
   }
@@ -150,7 +162,6 @@ class WarpInterfaceService {
   async #activate(
     warp: WarpType,
     wgInterface: InterfaceType,
-    failureMessage: string,
     restoreTunnel: boolean,
     commit?: () => Promise<unknown>
   ) {
@@ -167,11 +178,10 @@ class WarpInterfaceService {
       await this.#down();
       await fs.writeFile(WARP_CONFIG_PATH, config, { mode: 0o600 });
       await this.#up();
-      if (!(await this.#healthCheck())) throw new Error(failureMessage);
+      if (!(await this.#healthCheck())) throw new WarpHandshakeError();
       await commit?.();
     } catch (error) {
       await attemptWarpRollback('bring tunnel down', () => this.#down());
-      // A failed wg-quick up can remove the device without running PostDown.
       await attemptWarpRollback('remove routing rules', () =>
         exec(
           warpPostDown(wgInterface, enableIpv6).replaceAll('%i', WARP_INTERFACE)
@@ -259,16 +269,13 @@ class WarpInterfaceService {
       Database.interfaces.get(),
     ]);
     try {
-      await this.#activate(
-        warp,
-        wgInterface,
-        'WARP tunnel did not establish: endpoint UDP 2408 may be blocked by your provider',
-        false
-      );
+      await this.#activate(warp, wgInterface, false);
     } catch (error) {
-      await attemptWarpRollback('restore WAN mode', () =>
-        Database.interfaces.update({ egressMode: 'wan' })
-      );
+      if (error instanceof WarpHandshakeError) {
+        await attemptWarpRollback('restore WAN mode', () =>
+          Database.interfaces.update({ egressMode: 'wan' })
+        );
+      }
       throw error;
     }
 
@@ -332,12 +339,8 @@ class WarpInterfaceService {
 
     const wasActive = wgInterface.egressMode === 'warp' && wgInterface.enabled;
 
-    await this.#activate(
-      { ...warpRow, ...data },
-      wgInterface,
-      'WARP handshake failed: endpoint may be unreachable or blocked',
-      wasActive,
-      () => Database.warp.update(data)
+    await this.#activate({ ...warpRow, ...data }, wgInterface, wasActive, () =>
+      Database.warp.update(data)
     );
     WARP_DEBUG('WARP config imported and interface is up');
   }
