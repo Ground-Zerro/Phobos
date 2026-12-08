@@ -1,7 +1,7 @@
 <template>
   <NuxtLink
     :to="`/clients/${client.id}`"
-    class="truncate text-[14.5px] font-semibold text-ink-1 no-underline transition-colors hover:text-accent-ink"
+    class="max-w-full truncate text-[14.5px] font-semibold text-ink-1 no-underline transition-colors hover:text-accent-ink"
     :title="$t('client.createdOn') + $d(new Date(client.createdAt))"
   >
     {{ client.name }}

@@ -60,9 +60,9 @@ function advance(
 ) {
   const rx = client.transferRx ?? 0;
   const tx = client.transferTx ?? 0;
-  runtime.transferRxCurrent = rx - runtime.transferRxPrevious;
+  runtime.transferRxCurrent = Math.max(0, rx - runtime.transferRxPrevious);
   runtime.transferRxPrevious = rx;
-  runtime.transferTxCurrent = tx - runtime.transferTxPrevious;
+  runtime.transferTxCurrent = Math.max(0, tx - runtime.transferTxPrevious);
   runtime.transferTxPrevious = tx;
 
   if (!updateCharts) {
@@ -80,12 +80,18 @@ function advance(
 export const useClientsStore = defineStore('Clients', () => {
   const globalStore = useGlobalStore();
   const clients = ref<null | LocalClient[]>(null);
+  const summaryClients = ref<null | LocalClient[]>(null);
+  const isSearching = ref(false);
   const runtimes = new Map<number, ClientRuntime>();
   const avatars = new Map<string, string | undefined>();
 
   const searchParams = ref({
     filter: undefined as string | undefined,
   });
+
+  const hasActiveFilter = computed(() =>
+    Boolean(searchParams.value.filter?.trim())
+  );
 
   const { data: fetchedClients, refresh: refetch } = useFetch('/api/client', {
     method: 'get',
@@ -111,39 +117,82 @@ export const useClientsStore = defineStore('Clients', () => {
     return sortByProperty(list, 'name', globalStore.sortClient);
   }
 
+  function toLocalClient(
+    client: WGClientReturn,
+    updateCharts: boolean,
+    shouldAdvance: boolean
+  ): LocalClient {
+    let runtime = runtimes.get(client.id);
+    if (!runtime) {
+      runtime = createRuntime(client);
+      runtimes.set(client.id, runtime);
+    }
+    if (shouldAdvance) {
+      advance(runtime, client, updateCharts);
+    }
+
+    return {
+      ...client,
+      avatar: avatarFor(client.name),
+      transferRxCurrent: runtime.transferRxCurrent,
+      transferRxSeries: runtime.transferRxSeries,
+      transferTxCurrent: runtime.transferTxCurrent,
+      transferTxSeries: runtime.transferTxSeries,
+    };
+  }
+
   async function refresh({ updateCharts = false } = {}) {
+    const activeFilter = searchParams.value.filter?.trim();
+
+    if (activeFilter) {
+      const [, allFetched] = await Promise.all([
+        refetch(),
+        $fetch<WGClientReturn[]>('/api/client', { method: 'get' }).catch(
+          () => null
+        ),
+      ]);
+
+      const fetched = fetchedClients.value;
+      if (allFetched) {
+        const present = new Set<number>();
+        const allLocal = allFetched.map((client) => {
+          present.add(client.id);
+          return toLocalClient(client, updateCharts, true);
+        });
+        prune(present);
+        summaryClients.value = allLocal;
+      }
+
+      if (!fetched) {
+        clients.value = null;
+      } else {
+        const transformed = fetched.map((client) =>
+          toLocalClient(client, updateCharts, !allFetched)
+        );
+        clients.value = sorted(transformed);
+      }
+      isSearching.value = false;
+      return;
+    }
+
     await refetch();
     const fetched = fetchedClients.value;
     if (!fetched) {
       clients.value = null;
+      isSearching.value = false;
       return;
     }
 
     const present = new Set<number>();
-    const transformed = fetched.map((client): LocalClient => {
+    const transformed = fetched.map((client) => {
       present.add(client.id);
-      let runtime = runtimes.get(client.id);
-      if (!runtime) {
-        runtime = createRuntime(client);
-        runtimes.set(client.id, runtime);
-      }
-      advance(runtime, client, updateCharts);
-
-      return {
-        ...client,
-        avatar: avatarFor(client.name),
-        transferRxCurrent: runtime.transferRxCurrent,
-        transferRxSeries: runtime.transferRxSeries,
-        transferTxCurrent: runtime.transferTxCurrent,
-        transferTxSeries: runtime.transferTxSeries,
-      };
+      return toLocalClient(client, updateCharts, true);
     });
 
-    if (!searchParams.value.filter) {
-      prune(present);
-    }
-
+    prune(present);
+    summaryClients.value = transformed;
     clients.value = sorted(transformed);
+    isSearching.value = false;
   }
 
   function resort() {
@@ -153,9 +202,18 @@ export const useClientsStore = defineStore('Clients', () => {
   }
 
   function setSearchQuery(filter: string) {
-    clients.value = null;
-    searchParams.value.filter = filter || undefined;
+    isSearching.value = true;
+    searchParams.value.filter = filter.trim() || undefined;
+    refresh({ updateCharts: globalStore.uiShowCharts }).catch(console.error);
   }
 
-  return { clients, refresh, resort, setSearchQuery };
+  return {
+    clients,
+    summaryClients,
+    hasActiveFilter,
+    isSearching,
+    refresh,
+    resort,
+    setSearchQuery,
+  };
 });

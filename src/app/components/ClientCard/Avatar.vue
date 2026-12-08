@@ -23,7 +23,7 @@
       />
       <span
         v-else
-        class="bg-ink-4/70 absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-surface-1"
+        class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-ink-4/70 ring-2 ring-surface-1"
       />
     </Transition>
   </div>
@@ -34,12 +34,14 @@ const props = defineProps<{
   client: LocalClient;
 }>();
 
-const connected = computed(() =>
-  isPeerConnected({
-    latestHandshakeAt: props.client.latestHandshakeAt
-      ? new Date(props.client.latestHandshakeAt)
-      : null,
-  })
+const connected = computed(
+  () =>
+    props.client.enabled &&
+    isPeerConnected({
+      latestHandshakeAt: props.client.latestHandshakeAt
+        ? new Date(props.client.latestHandshakeAt)
+        : null,
+    })
 );
 
 const active = computed(

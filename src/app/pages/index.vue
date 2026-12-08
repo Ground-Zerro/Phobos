@@ -1,89 +1,139 @@
 <template>
   <main class="flex flex-col gap-5">
-    <section v-if="stats" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <div class="hr-panel flex flex-col gap-1.5 px-4 py-3.5">
-        <span class="text-xs font-medium text-ink-3">
-          {{ $t('pages.clients') }}
-        </span>
-        <div class="flex items-baseline justify-between gap-2">
-          <span class="font-mono text-2xl font-bold tabular-nums text-ink-1">
-            {{ stats.total }}
+    <section
+      :aria-label="$t('pages.clients')"
+      class="grid grid-cols-2 gap-3 lg:grid-cols-4"
+    >
+      <template v-if="stats">
+        <div
+          class="hr-panel flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
+        >
+          <span class="truncate text-xs font-medium text-ink-3">
+            {{ $t('pages.clients') }}
           </span>
-          <span class="hr-pill hr-pill-accent text-[11px] tabular-nums">
-            {{ stats.enabled }} {{ $t('client.enabled').toLowerCase() }}
-          </span>
+          <div class="flex flex-wrap items-baseline justify-between gap-1.5">
+            <span class="font-mono text-2xl font-bold tabular-nums text-ink-1">
+              {{ stats.total }}
+            </span>
+            <span class="hr-pill hr-pill-accent text-[11px] tabular-nums">
+              {{ stats.enabled }}/{{ stats.total }} {{ $t('client.enabled') }}
+            </span>
+          </div>
         </div>
-      </div>
 
-      <div class="hr-panel flex flex-col gap-1.5 px-4 py-3.5">
-        <span class="text-xs font-medium text-ink-3">
-          {{ $t('admin.warp.online') }}
-        </span>
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-2xl font-bold tabular-nums text-ink-1">
-            {{ stats.online }}
-          </span>
-          <span
-            class="hr-pill text-[11px]"
-            :class="stats.online > 0 ? 'hr-pill-ok' : ''"
-          >
+        <div
+          class="hr-panel flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
+        >
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="truncate text-xs font-medium text-ink-3">
+              {{ $t('admin.warp.online') }}
+            </span>
             <span
-              class="hr-status-dot"
-              :class="stats.online > 0 ? 'hr-status-dot-ok animate-pulse' : ''"
-            />
-            {{
-              stats.online > 0
-                ? $t('admin.warp.online')
-                : $t('admin.warp.offline')
-            }}
-          </span>
+              v-if="stats.socks5Total > 0"
+              class="font-mono text-[10.5px] tabular-nums text-ink-4"
+            >
+              WG {{ stats.wgOnline }}/{{ stats.wgTotal }} · S5
+              {{ stats.socks5Online }}/{{ stats.socks5Total }}
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="font-mono text-2xl font-bold tabular-nums text-ink-1">
+              {{ stats.online }}
+            </span>
+            <span
+              class="hr-pill text-[11px]"
+              :class="stats.online > 0 ? 'hr-pill-ok' : ''"
+            >
+              <span
+                class="hr-status-dot"
+                :class="
+                  stats.online > 0 ? 'hr-status-dot-ok animate-pulse' : ''
+                "
+              />
+              {{
+                stats.online > 0
+                  ? $t('admin.warp.online')
+                  : $t('admin.warp.offline')
+              }}
+            </span>
+          </div>
         </div>
-      </div>
 
-      <div class="hr-panel flex flex-col gap-1.5 px-4 py-3.5">
-        <span class="flex items-center gap-1.5 text-xs font-medium text-ink-3">
-          <IconsArrowDown class="size-3.5 text-success-ink" />
-          <span>{{ $t('client.totalDownload').replace(/:\s*$/, '') }}</span>
-        </span>
         <div
-          class="flex items-baseline justify-between gap-2 font-mono tabular-nums"
+          class="hr-panel flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
         >
-          <span class="text-lg font-bold text-ink-1 sm:text-xl">
-            {{ bytes(stats.downloadRate) }}/s
+          <span
+            class="flex items-center gap-1.5 text-xs font-medium text-ink-3"
+          >
+            <IconsArrowDown class="size-3.5 shrink-0 text-success-ink" />
+            <span class="truncate">{{ $t('client.download') }}</span>
           </span>
-          <span class="text-xs text-ink-3">
-            {{ bytes(stats.downloadTotal) }}
-          </span>
+          <div
+            class="flex flex-wrap items-baseline justify-between gap-1.5 font-mono tabular-nums"
+          >
+            <span class="text-lg font-bold text-ink-1 sm:text-xl">
+              {{ bytes(stats.downloadRate) }}/s
+            </span>
+            <span class="text-xs text-ink-3">
+              {{ bytes(stats.downloadTotal) }}
+            </span>
+          </div>
         </div>
-      </div>
 
-      <div class="hr-panel flex flex-col gap-1.5 px-4 py-3.5">
-        <span class="flex items-center gap-1.5 text-xs font-medium text-ink-3">
-          <IconsArrowUp class="size-3.5 text-accent-ink" />
-          <span>{{ $t('client.totalUpload').replace(/:\s*$/, '') }}</span>
-        </span>
         <div
-          class="flex items-baseline justify-between gap-2 font-mono tabular-nums"
+          class="hr-panel flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
         >
-          <span class="text-lg font-bold text-ink-1 sm:text-xl">
-            {{ bytes(stats.uploadRate) }}/s
+          <span
+            class="flex items-center gap-1.5 text-xs font-medium text-ink-3"
+          >
+            <IconsArrowUp class="size-3.5 shrink-0 text-accent-ink" />
+            <span class="truncate">{{ $t('client.upload') }}</span>
           </span>
-          <span class="text-xs text-ink-3">
-            {{ bytes(stats.uploadTotal) }}
-          </span>
+          <div
+            class="flex flex-wrap items-baseline justify-between gap-1.5 font-mono tabular-nums"
+          >
+            <span class="text-lg font-bold text-ink-1 sm:text-xl">
+              {{ bytes(stats.uploadRate) }}/s
+            </span>
+            <span class="text-xs text-ink-3">
+              {{ bytes(stats.uploadTotal) }}
+            </span>
+          </div>
         </div>
-      </div>
+      </template>
+
+      <template v-else>
+        <div
+          v-for="n in 4"
+          :key="n"
+          class="hr-panel flex min-h-[82px] animate-pulse flex-col justify-between gap-2 px-4 py-3.5"
+        >
+          <div class="h-3.5 w-20 rounded bg-surface-3" />
+          <div class="h-6 w-24 rounded bg-surface-3" />
+        </div>
+      </template>
     </section>
 
     <Panel>
       <PanelHead>
         <PanelHeadTitle>
-          <span>{{ $t('pages.clients') }}</span>
+          <span class="truncate">{{ $t('pages.clients') }}</span>
           <span
             v-if="clientsStore.clients !== null"
-            class="hr-pill tabular-nums"
+            class="hr-pill shrink-0 tabular-nums"
           >
-            {{ clientsStore.clients.length }}
+            <template
+              v-if="
+                clientsStore.hasActiveFilter &&
+                clientsStore.summaryClients !== null
+              "
+            >
+              {{ clientsStore.clients.length }} /
+              {{ clientsStore.summaryClients.length }}
+            </template>
+            <template v-else>
+              {{ clientsStore.clients.length }}
+            </template>
           </span>
         </PanelHeadTitle>
         <PanelHeadBoat>
@@ -95,18 +145,22 @@
         </PanelHeadBoat>
       </PanelHead>
 
-      <ClientsList
-        v-if="clientsStore.clients && clientsStore.clients.length > 0"
-      />
-      <ClientsEmpty
-        v-if="clientsStore.clients && clientsStore.clients.length === 0"
-      />
       <div
-        v-if="clientsStore.clients === null"
-        class="flex items-center justify-center gap-2.5 py-14 text-sm text-ink-3"
+        :class="{ 'opacity-60 transition-opacity': clientsStore.isSearching }"
       >
-        <IconsLoading class="size-5 animate-spin text-accent" />
-        <span>{{ $t('general.loading') }}</span>
+        <ClientsList
+          v-if="clientsStore.clients && clientsStore.clients.length > 0"
+        />
+        <ClientsEmpty
+          v-if="clientsStore.clients && clientsStore.clients.length === 0"
+        />
+        <div
+          v-if="clientsStore.clients === null"
+          class="flex items-center justify-center gap-2.5 py-14 text-sm text-ink-3"
+        >
+          <IconsLoading class="size-5 animate-spin text-accent-ink" />
+          <span>{{ $t('general.loading') }}</span>
+        </div>
       </div>
     </Panel>
   </main>
@@ -119,27 +173,47 @@ const clientsStore = useClientsStore();
 const intervalId = ref<NodeJS.Timeout | null>(null);
 
 const stats = computed(() => {
-  const list = clientsStore.clients;
+  const list = clientsStore.summaryClients;
   if (!list) return null;
 
   let enabled = 0;
   let online = 0;
+  let wgTotal = 0;
+  let wgOnline = 0;
+  let socks5Total = 0;
+  let socks5Online = 0;
   let downloadRate = 0;
   let downloadTotal = 0;
   let uploadRate = 0;
   let uploadTotal = 0;
 
   for (const client of list) {
+    const isSocks5 = client.preset.mode === 'SOCKS5';
+    if (isSocks5) {
+      socks5Total++;
+    } else {
+      wgTotal++;
+    }
+
     if (client.enabled) enabled++;
-    if (
+
+    const isConnected =
+      client.enabled &&
       isPeerConnected({
         latestHandshakeAt: client.latestHandshakeAt
           ? new Date(client.latestHandshakeAt)
           : null,
-      })
-    ) {
+      });
+
+    if (isConnected) {
       online++;
+      if (isSocks5) {
+        socks5Online++;
+      } else {
+        wgOnline++;
+      }
     }
+
     downloadRate += Math.max(0, client.transferTxCurrent ?? 0);
     downloadTotal += Math.max(0, client.transferTx ?? 0);
     uploadRate += Math.max(0, client.transferRxCurrent ?? 0);
@@ -150,6 +224,10 @@ const stats = computed(() => {
     total: list.length,
     enabled,
     online,
+    wgTotal,
+    wgOnline,
+    socks5Total,
+    socks5Online,
     downloadRate,
     downloadTotal,
     uploadRate,
