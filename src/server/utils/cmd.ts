@@ -1,11 +1,9 @@
 import { spawn } from 'node:child_process';
-import { Socket } from 'node:net';
 import type { Readable } from 'node:stream';
 import { createLogger } from './logger';
 
 const CMD_DEBUG = createLogger('CMD');
 const DEFAULT_TIMEOUT_MS = 30_000;
-const OUTPUT_DRAIN_MS = 100;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 
 type CommandOptions = {
@@ -13,105 +11,76 @@ type CommandOptions = {
   timeoutMs?: number;
 };
 
+function collectOutput(stream: Readable, onOverflow: () => void) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  stream.on('data', (chunk: Buffer) => {
+    size += chunk.length;
+    if (size > MAX_OUTPUT_BYTES) {
+      onOverflow();
+      return;
+    }
+    chunks.push(chunk);
+  });
+  return () => Buffer.concat(chunks).toString().trim();
+}
+
+function killProcessGroup(pid: number) {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch (error) {
+    CMD_DEBUG(`process group ${pid} is gone: ${(error as Error).message}`);
+  }
+}
+
 function runCommand(
   file: string,
   args: readonly string[],
+  description: string,
   { input, timeoutMs = DEFAULT_TIMEOUT_MS }: CommandOptions
 ): Promise<string> {
-  if (process.platform !== 'linux') return Promise.resolve('');
+  if (process.platform !== 'linux') {
+    return Promise.resolve('');
+  }
 
   return new Promise((resolve, reject) => {
-    // Give shell helpers and their children a group that can be stopped together.
     const child = spawn(file, args, { detached: true });
-    let exited = false;
-    let settled = false;
-    let drainTimer: ReturnType<typeof setTimeout> | undefined;
-    const timer = setTimeout(() => {
-      stop(new Error(`Command timed out after ${timeoutMs} ms: ${file}`));
-    }, timeoutMs);
+    let failure: string | undefined;
 
-    function settle() {
-      settled = true;
-      clearTimeout(timer);
-      clearTimeout(drainTimer);
-    }
+    const stop = (reason: string) => {
+      if (failure !== undefined) return;
+      failure = reason;
+      if (child.pid !== undefined) killProcessGroup(child.pid);
+    };
 
-    function unrefOutput() {
-      // Keep inherited pipes readable without keeping Node alive for the daemon.
-      if (child.stdout instanceof Socket) child.stdout.unref();
-      if (child.stderr instanceof Socket) child.stderr.unref();
-    }
+    const timer = setTimeout(
+      () => stop(`timed out after ${timeoutMs} ms`),
+      timeoutMs
+    );
+    const stdout = collectOutput(child.stdout, () =>
+      stop('output limit exceeded')
+    );
+    const stderr = collectOutput(child.stderr, () =>
+      stop('output limit exceeded')
+    );
 
-    function stop(error: Error) {
-      if (settled) return;
-      settle();
-      stdout();
-      stderr();
-      if (exited) {
-        unrefOutput();
-      } else {
-        child.stdout.destroy();
-        child.stderr.destroy();
-        if (child.pid !== undefined) {
-          try {
-            process.kill(-child.pid, 'SIGKILL');
-          } catch (killError) {
-            if ((killError as NodeJS.ErrnoException).code !== 'ESRCH') {
-              reject(new AggregateError([error, killError], error.message));
-              return;
-            }
-          }
-        }
-      }
-      reject(error);
-    }
-
-    function collect(stream: Readable, name: string) {
-      let size = 0;
-      const chunks: Buffer[] = [];
-      stream.on('data', (chunk: Buffer) => {
-        if (settled) return;
-        size += chunk.length;
-        if (size > MAX_OUTPUT_BYTES) {
-          stop(new Error(`${name} exceeded the output limit: ${file}`));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      return () => {
-        const output = Buffer.concat(chunks).toString().trim();
-        chunks.length = 0;
-        return output;
-      };
-    }
-
-    const stdout = collect(child.stdout, 'stdout');
-    const stderr = collect(child.stderr, 'stderr');
-    child.once('error', stop);
-    child.once('exit', (code, signal) => {
-      exited = true;
-      clearTimeout(timer);
-      // Background jobs can inherit stdout and stderr after the command exits.
-      if (!settled)
-        drainTimer = setTimeout(() => finish(code, signal), OUTPUT_DRAIN_MS);
+    child.on('error', (error) => {
+      failure ??= error.message;
     });
-    child.once('close', finish);
 
-    function finish(code: number | null, signal: NodeJS.Signals | null) {
-      if (settled) return;
-      settle();
-      unrefOutput();
-      const output = stdout();
-      const details = stderr();
-      if (code === 0) {
-        resolve(output);
-      } else {
-        const message = `Command failed (${signal ?? code}): ${file}`;
-        reject(new Error(details ? `${message}\n${details}` : message));
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      if (failure === undefined && code === 0) {
+        resolve(stdout());
+        return;
       }
-    }
-    child.stdin.on('error', (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'EPIPE') stop(error);
+      const message = `Command failed (${failure ?? signal ?? `exit code ${code}`}): ${description}`;
+      const details = stderr();
+      reject(new Error(details ? `${message}\n${details}` : message));
+    });
+
+    child.stdin.on('error', (error) => {
+      CMD_DEBUG(`stdin closed early: ${description}: ${error.message}`);
     });
     child.stdin.end(input);
   });
@@ -121,12 +90,11 @@ export function exec(
   cmd: string,
   { log = true, timeoutMs }: { log?: boolean | string; timeoutMs?: number } = {}
 ) {
-  if (typeof log === 'string') {
-    CMD_DEBUG(`$ ${log}`);
-  } else if (log) {
-    CMD_DEBUG(`$ ${cmd}`);
+  const description = typeof log === 'string' ? log : cmd;
+  if (log !== false) {
+    CMD_DEBUG(`$ ${description}`);
   }
-  return runCommand('bash', ['-c', cmd], { timeoutMs });
+  return runCommand('bash', ['-c', cmd], description, { timeoutMs });
 }
 
 export function execFile(
@@ -134,8 +102,9 @@ export function execFile(
   args: readonly string[],
   { input, log = true, timeoutMs }: CommandOptions & { log?: boolean } = {}
 ) {
+  const description = [file, ...args].join(' ');
   if (log) {
-    CMD_DEBUG(`$ ${file} ${args.join(' ')}`);
+    CMD_DEBUG(`$ ${description}`);
   }
-  return runCommand(file, args, { input, timeoutMs });
+  return runCommand(file, args, description, { input, timeoutMs });
 }

@@ -3,6 +3,7 @@ import { warpApi } from '../phobos/warp/client';
 import { createLogger } from './logger';
 
 import { joinShell, renderIni, type IniEntries } from './template';
+import { WG_QUICK_TIMEOUT_MS } from './wgHelper';
 import type { InterfaceType } from '#db/repositories/interface/types';
 import type { WarpManualType, WarpType } from '#db/repositories/warp/types';
 
@@ -121,11 +122,15 @@ class WarpInterfaceService {
   }
 
   async #up() {
-    await exec(`wg-quick up ${WARP_INTERFACE}`);
+    await exec(`wg-quick up ${WARP_INTERFACE}`, {
+      timeoutMs: WG_QUICK_TIMEOUT_MS,
+    });
   }
 
   async #down() {
-    await exec(`wg-quick down ${WARP_INTERFACE}`).catch(() => {});
+    await exec(`wg-quick down ${WARP_INTERFACE}`, {
+      timeoutMs: WG_QUICK_TIMEOUT_MS,
+    }).catch(() => {});
   }
 
   async #latestHandshakeTs(): Promise<number> {

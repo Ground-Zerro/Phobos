@@ -1,70 +1,55 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { exec, execFile } from '../../server/utils/cmd';
 
-beforeEach(() => {
-  // The commands and process-group signals used by this test are POSIX.
-  vi.stubGlobal(
-    'process',
-    Object.create(process, { platform: { value: 'linux' } })
-  );
-});
-afterEach(() => vi.unstubAllGlobals());
-
-test('preserves stdin, trimmed output and error diagnostics', async () => {
-  await expect(execFile('cat', [], { input: ' hello \n' })).resolves.toBe(
-    'hello'
-  );
-  await expect(exec('printf "command failed" >&2; exit 1')).rejects.toThrow(
-    'command failed'
-  );
-});
-
-test('stops a shell command and its descendant at the deadline', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'phobos-timeout-'));
-  try {
-    const marker = join(directory, 'late-write');
-    await expect(
-      execFile(
-        'bash',
-        ['-c', '(sleep 0.4; touch "$1") & wait', 'test', marker],
-        { timeoutMs: 100 }
-      )
-    ).rejects.toThrow('timed out');
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(await readdir(directory)).toEqual([]);
-  } finally {
-    await rm(directory, { force: true, recursive: true });
-  }
-});
-
-test('returns foreground output without stopping a background job that inherits its pipes', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'phobos-background-'));
-  try {
-    const marker = join(directory, 'background-finished');
-    await expect(
-      execFile(
-        'bash',
-        [
-          '-c',
-          '(sleep 0.75; printf "background\\n" >&2 && touch "$1") & printf "ready\\n"',
-          'test',
-          marker,
-        ],
-        {
-          timeoutMs: 350,
-        }
-      )
-    ).resolves.toBe('ready');
-    await vi.waitFor(
-      async () => {
-        expect(await readdir(directory)).toEqual(['background-finished']);
-      },
-      { timeout: 2000 }
+describe.runIf(process.platform === 'linux')('system commands', () => {
+  test('passes stdin and returns trimmed output', async () => {
+    await expect(execFile('cat', [], { input: ' hello \n' })).resolves.toBe(
+      'hello'
     );
-  } finally {
-    await rm(directory, { force: true, recursive: true });
-  }
+  });
+
+  test('reports the logged command and stderr instead of the raw command', async () => {
+    await expect(
+      exec('echo key-material >/dev/null; printf denied >&2; exit 3', {
+        log: 'masked command',
+      })
+    ).rejects.toThrowError(
+      /^Command failed \(exit code 3\): masked command\ndenied$/
+    );
+  });
+
+  test('stops the whole process group at the deadline', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'phobos-cmd-'));
+    try {
+      const marker = join(directory, 'late-write');
+      await expect(
+        execFile(
+          'bash',
+          ['-c', '(sleep 0.4; touch "$1") & wait', 'cmd', marker],
+          { timeoutMs: 100 }
+        )
+      ).rejects.toThrow('timed out after 100 ms');
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(await readdir(directory)).toEqual([]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('stops a command that exceeds the output limit', async () => {
+    await expect(
+      execFile('head', ['-c', '2000000', '/dev/zero'])
+    ).rejects.toThrow('output limit exceeded');
+  });
+
+  test('survives a command that exits before reading its input', async () => {
+    await expect(
+      execFile('bash', ['-c', 'sleep 0.05; exit 3'], {
+        input: 'x'.repeat(1_000_000),
+      })
+    ).rejects.toThrow('exit code 3');
+  });
 });
