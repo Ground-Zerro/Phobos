@@ -1,4 +1,3 @@
-# shellcheck shell=sh
 install_wireguard_linux() {
   if ! command -v apt-get >/dev/null 2>&1; then
     msg "ОШИБКА: apt-get не найден (требуется Ubuntu/Debian)"

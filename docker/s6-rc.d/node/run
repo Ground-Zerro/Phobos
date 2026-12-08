@@ -1,5 +1,4 @@
 #!/command/with-contenv sh
-# shellcheck shell=sh
 cd /app
 export DEBUG=Server,WireGuard,Database,CMD,Obfuscator,PhobosPackage,Firewall,Warp
 if [ -f /app/certs/active/fullchain.pem ] && [ -f /app/certs/active/privkey.pem ]; then

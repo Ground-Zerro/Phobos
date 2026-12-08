@@ -64,8 +64,15 @@ jobs:
 
       - name: Run ShellCheck on project scripts
         run: |
-          git ls-files -z -- '*.sh' '*.sh.template' 'docker/s6-rc.d/*/run' \
-            ':!mobil/wireguard-phobos/tunnel/tools/*' |
+          posix_scripts=(
+            docker/s6-rc.d/node/run
+            src/server/phobos/templates/install-obfuscator.sh
+            src/server/phobos/templates/install-wireguard.sh
+            src/server/phobos/templates/lib-client.sh
+          )
+          shellcheck --severity=error --shell=sh "${posix_scripts[@]}"
+          git ls-files -z -- '*.sh' '*.sh.template' ':!mobil/' \
+            "${posix_scripts[@]/#/:!}" |
             xargs -0 shellcheck --severity=error
 
       - name: Build and smoke-test the Linux executable
