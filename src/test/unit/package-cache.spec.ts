@@ -42,8 +42,8 @@ test.each([1, undefined])(
     PhobosPackage.invalidate(key);
     const current = await PhobosPackage.build(1);
     staleCredentials.resolve({ login: 'old-login', password: 'old-password' });
-    expect(await stale).not.toEqual(current);
-    expect(await PhobosPackage.build(1)).toBe(current);
+    expect((await stale).equals(current)).toBe(false);
+    expect((await PhobosPackage.build(1)) === current).toBe(true);
     expect(ensureCredentials).toHaveBeenCalledTimes(2);
   }
 );
