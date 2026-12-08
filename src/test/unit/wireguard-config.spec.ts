@@ -28,12 +28,9 @@ test('serializes a config save and restart, publishing each completed file befor
   vi.stubGlobal('firewall', {
     rebuildRules: async () => operations.push('firewall'),
   });
-  const directory = '/etc/wireguard/.phobos-test';
-  vi.mocked(fs.mkdtemp).mockResolvedValue(directory);
   vi.mocked(fs.rename).mockImplementation(async () => {
     operations.push('publish');
   });
-  vi.mocked(fs.rm).mockResolvedValue();
   const gate = Promise.withResolvers<undefined>();
   vi.mocked(fs.writeFile).mockReturnValueOnce(gate.promise).mockResolvedValue();
 
@@ -44,12 +41,9 @@ test('serializes a config save and restart, publishing each completed file befor
     expect(getInterface).toHaveBeenCalledTimes(1);
     expect(operations).toEqual([]);
     expect(fs.writeFile).toHaveBeenCalledWith(
-      `${directory}/config`,
+      '/etc/wireguard/wg0.conf.tmp',
       '[Interface]\n\n',
-      {
-        mode: 0o600,
-        flag: 'wx',
-      }
+      { mode: 0o600 }
     );
   } finally {
     gate.resolve(undefined);
@@ -57,7 +51,7 @@ test('serializes a config save and restart, publishing each completed file befor
   }
 
   expect(fs.rename).toHaveBeenCalledWith(
-    `${directory}/config`,
+    '/etc/wireguard/wg0.conf.tmp',
     '/etc/wireguard/wg0.conf'
   );
   expect(operations).toEqual([
@@ -73,7 +67,6 @@ test('serializes a config save and restart, publishing each completed file befor
   vi.mocked(fs.writeFile).mockRejectedValueOnce(new Error('disk full'));
   await expect(WireGuard.saveConfig()).rejects.toThrow('disk full');
   expect(fs.rename).toHaveBeenCalledTimes(2);
-  expect(fs.rm).toHaveBeenCalledTimes(3);
   await WireGuard.saveConfig();
   expect(fs.rename).toHaveBeenCalledTimes(3);
 });

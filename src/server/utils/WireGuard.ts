@@ -87,17 +87,10 @@ class WireGuard {
     result.push('');
 
     WG_DEBUG('Saving Config...');
-    const directory = await fs.mkdtemp('/etc/wireguard/.phobos-');
-    const stagingPath = `${directory}/config`;
-    try {
-      await fs.writeFile(stagingPath, result.join('\n\n'), {
-        mode: 0o600,
-        flag: 'wx',
-      });
-      await fs.rename(stagingPath, `/etc/wireguard/${wgInterface.name}.conf`);
-    } finally {
-      await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
-    }
+    const configPath = `/etc/wireguard/${wgInterface.name}.conf`;
+    const stagingPath = `${configPath}.tmp`;
+    await fs.writeFile(stagingPath, result.join('\n\n'), { mode: 0o600 });
+    await fs.rename(stagingPath, configPath);
     WG_DEBUG('Config saved successfully.');
   }
 
