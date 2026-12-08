@@ -9,14 +9,41 @@ kernel-драйвер [WireGuardNT](https://git.zx2c4.com/wireguard-nt/about/), 
 
 ## Сборка
 
-```bash
-./build-windows.sh              # exe + wg.exe + MSI для amd64, x86, arm64
-./build-windows.sh --no-installer   # только исполняемые файлы, wine не нужен
-./build-windows.sh --clean          # удалить результаты сборки
+Клиент собирается только из полного клона репозитория Phobos: обфускатор подключается
+через cgo из исходников `../src/phobos-obfuscator`.
+
+### На Windows
+
+Нужны Windows 10 или 11 (x64) и Git for Windows.
+
+```bat
+git clone https://github.com/Ground-Zerro/Phobos.git
+cd Phobos\windows
+build
+cd installer
+build
 ```
 
-Скрипт сам проверяет и доустанавливает тулчейны (llvm-mingw, Go, WiX, wine). Результат:
-`<арх>/phobos.exe`, `<арх>/wg.exe`, `installer/dist/phobos-<арх>-<версия>.msi`.
+При первом запуске `build.bat` скачивает в `.deps` Go, llvm-mingw, make, wireguard-tools,
+WireGuardNT и Wintun, сверяя каждый архив по SHA-256, и собирает `phobos.exe` и `wg.exe`
+для x86, amd64 и arm64. `installer\build.bat` скачивает WiX и упаковывает уже собранные файлы
+в MSI, поэтому запускается вторым. Результат: `<арх>\phobos.exe`, `<арх>\wg.exe` и
+`installer\dist\phobos-<арх>-<версия>.msi`.
+
+Подпись бинарников и локализация описаны в [`docs/buildrun.md`](docs/buildrun.md).
+
+### На Linux
+
+Так собирается только `phobos.exe`, без `wg.exe` и MSI. Нужны
+[llvm-mingw](https://github.com/mstorsjo/llvm-mingw) в `PATH`, `make`, `curl` и `bsdtar`:
+
+```bash
+cd Phobos/windows
+make
+```
+
+`Makefile` скачивает Go, WireGuardNT и Wintun и собирает `amd64/phobos.exe`,
+`x86/phobos.exe` и `arm64/phobos.exe`.
 
 Иконки лежат в `ui/icon/` уже собранными; пересобрать из исходников —
 `./ui/icon/build-icons.sh` (нужны `rsvg-convert` и ImageMagick).

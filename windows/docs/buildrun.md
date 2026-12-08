@@ -2,20 +2,22 @@
 
 ### Building
 
-Windows 10 64-bit or Windows Server 2019, and Git for Windows is required. The build script will take care of downloading, verifying, and extracting the right versions of the various dependencies:
+Windows 10 or 11 (x64) and Git for Windows are required. The client is built from a full clone of the Phobos repository, because the obfuscator is compiled in through cgo from `../src/phobos-obfuscator`. The build script will take care of downloading, verifying, and extracting the right versions of the various dependencies:
 
 ```text
-C:\Projects> git clone https://git.zx2c4.com/wireguard-windows
-C:\Projects> cd wireguard-windows
-C:\Projects\phobos-windows> build
+C:\Projects> git clone https://github.com/Ground-Zerro/Phobos.git
+C:\Projects> cd Phobos\windows
+C:\Projects\Phobos\windows> build
 ```
+
+The result is `phobos.exe` and `wg.exe` in `x86\`, `amd64\` and `arm64\`.
 
 ### Running
 
 After you've built the application, run `amd64\phobos.exe` or `x86\phobos.exe` to install the manager service and show the UI.
 
 ```text
-C:\Projects\phobos-windows> amd64\phobos.exe
+C:\Projects\Phobos\windows> amd64\phobos.exe
 ```
 
 The WireGuardNT driver that Phobos embeds requires a valid Microsoft signature to load, so on a development machine you may benefit from first installing an official [WireGuard for Windows](https://www.wireguard.com/install/) release, which registers a Microsoft-signed driver, and then subsequently running your own phobos.exe. Alternatively, you can craft your own installer using the `quickinstall.bat` script.
@@ -28,16 +30,16 @@ To translate the Phobos UI to your language:
 
 2. Make a new directory in `locales\` containing the language ID:
 
-  ```text
-  C:\Projects\phobos-windows> mkdir locales\<langID>
-  ```
+   ```text
+   C:\Projects\Phobos\windows> mkdir locales\<langID>
+   ```
 
 3. Configure and run `build` to prepare initial `locales\<langID>\messages.gotext.json` file:
 
    ```text
-   C:\Projects\phobos-windows> set GoGenerate=yes
-   C:\Projects\phobos-windows> build
-   C:\Projects\phobos-windows> copy locales\<langID>\out.gotext.json locales\<langID>\messages.gotext.json
+   C:\Projects\Phobos\windows> set GoGenerate=yes
+   C:\Projects\Phobos\windows> build
+   C:\Projects\Phobos\windows> copy locales\<langID>\out.gotext.json locales\<langID>\messages.gotext.json
    ```
 
 4. Translate `locales\<langID>\messages.gotext.json`. See other language message files how to translate messages and how to tackle plural. Translations inherited from WireGuard for Windows are kept in place; new Phobos strings need to be filled in by hand.
@@ -48,16 +50,18 @@ To translate the Phobos UI to your language:
 
 ### Optional: Creating the Installer
 
-The installer build script will take care of downloading, verifying, and extracting the right versions of the various dependencies:
+The installer build script will take care of downloading, verifying, and extracting the right versions of the various dependencies. It packs the files produced by `build`, so run `build` first:
 
 ```text
-C:\Projects\phobos-windows> cd installer
-C:\Projects\wireguard-windows\installer> build
+C:\Projects\Phobos\windows> cd installer
+C:\Projects\Phobos\windows\installer> build
 ```
+
+The result is `dist\phobos-<arch>-<version>.msi` for x86, amd64 and arm64.
 
 ### Optional: Signing Binaries
 
-Add a file called `sign.bat` in the root of this repository with these contents, or similar:
+Add a file called `sign.bat` in the `windows` directory with these contents, or similar:
 
 ```text
 set SigningProvider=/sha1 1b3afa5e2a76bb51f00020002dccadb165689c33
@@ -68,12 +72,11 @@ After, run the above `build` commands as usual, from a shell that has [`signtool
 
 ### Alternative: Building from Linux
 
-You must first have Mingw and ImageMagick installed.
+This builds `phobos.exe` only, without `wg.exe` and the installer. You must first have [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) in your `PATH` (the MinGW packages of most distributions have no arm64 compiler), as well as `make`, `curl` and `bsdtar`. The Makefile downloads Go, WireGuardNT and Wintun itself:
 
 ```text
-$ sudo apt install mingw-w64 imagemagick
-$ git clone https://git.zx2c4.com/wireguard-windows
-$ cd wireguard-windows
+$ git clone https://github.com/Ground-Zerro/Phobos.git
+$ cd Phobos/windows
 $ make
 ```
 
