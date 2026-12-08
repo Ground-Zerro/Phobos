@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { isIPv4 } from 'is-ip';
 import { createLogger } from './logger';
@@ -49,14 +49,22 @@ export function generateObfuscatorKey(
 
 const SOCKS5_CRED_CHARS =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const SOCKS5_LOGIN_LENGTH = 5;
+const SOCKS5_PASSWORD_LENGTH = 10;
 
-export function generateSocks5Credential(length = 5): string {
-  const bytes = randomBytes(length);
+function randomSocks5Text(length: number): string {
   let out = '';
   for (let i = 0; i < length; i++) {
-    out += SOCKS5_CRED_CHARS[bytes[i]! % SOCKS5_CRED_CHARS.length];
+    out += SOCKS5_CRED_CHARS[randomInt(SOCKS5_CRED_CHARS.length)];
   }
   return out;
+}
+
+export function generateSocks5Credentials() {
+  return {
+    socks5Login: randomSocks5Text(SOCKS5_LOGIN_LENGTH),
+    socks5Password: randomSocks5Text(SOCKS5_PASSWORD_LENGTH),
+  };
 }
 
 type RunningPreset = { child: ChildProcess; fingerprint: string };
@@ -79,12 +87,12 @@ function serverOptions(
       ['verbose', preset.verbose],
       ['fwmark', WARP_FWMARK],
       ['socks5-stats', socks5StatsPath(preset.id)],
+      ['socks5-users', socks5Users],
     ];
     if (sourceIf) options.push(['source-if', sourceIf]);
     if (preset.masking === 'MEDIA' && preset.mediaSsrc != null) {
       options.push(['media-ssrc', preset.mediaSsrc]);
     }
-    if (socks5Users) options.push(['socks5-users', socks5Users]);
     return options;
   }
   return [
@@ -217,7 +225,7 @@ class ObfuscatorService {
   async #applyAllInner(): Promise<void> {
     const presets = await Database.obfuscatorPresets.list();
     const iface = await Database.interfaces.get();
-    const socks5Members = await Database.clients.getSocks5PresetMembers();
+    const socks5Members = await Database.clients.provisionSocks5Members();
 
     const membersByPreset = new Map<number, string[]>();
     for (const m of socks5Members) {
@@ -226,12 +234,15 @@ class ObfuscatorService {
       membersByPreset.set(m.presetId, list);
     }
 
-    const desired = new Set(presets.map((p) => p.id));
+    const runnable = presets.filter(
+      (preset) => preset.mode !== 'SOCKS5' || membersByPreset.has(preset.id)
+    );
+    const desired = new Set(runnable.map((p) => p.id));
     for (const id of [...this.#processes.keys()]) {
       if (!desired.has(id)) await this.#killPreset(id);
     }
 
-    for (const preset of presets) {
+    for (const preset of runnable) {
       const socks5Users =
         preset.mode === 'SOCKS5'
           ? (membersByPreset.get(preset.id) ?? []).sort().join(',')
@@ -244,7 +255,7 @@ class ObfuscatorService {
     }
 
     OBFUSCATOR_DEBUG(
-      `applied ${presets.length} presets, ${this.#processes.size} processes running`
+      `applied ${runnable.length} of ${presets.length} presets, ${this.#processes.size} processes running`
     );
   }
 

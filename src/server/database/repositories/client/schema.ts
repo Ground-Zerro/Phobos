@@ -23,7 +23,7 @@ export const client = sqliteTable('clients_table', {
     onDelete: 'set null',
     onUpdate: 'cascade',
   }),
-  socks5Login: text('socks5_login'),
+  socks5Login: text('socks5_login').unique(),
   socks5Password: text('socks5_password'),
   name: text().notNull(),
   ipv4Address: text('ipv4_address').notNull().unique(),

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "80e1cd4a-25d2-452d-a761-c6c217fa5655",
+  "id": "f250bfd8-a518-4f00-af33-1736ec713fcc",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "clients_table": {
@@ -204,6 +204,13 @@
         }
       },
       "indexes": {
+        "clients_table_socks5_login_unique": {
+          "name": "clients_table_socks5_login_unique",
+          "columns": [
+            "socks5_login"
+          ],
+          "isUnique": true
+        },
         "clients_table_ipv4_address_unique": {
           "name": "clients_table_ipv4_address_unique",
           "columns": [

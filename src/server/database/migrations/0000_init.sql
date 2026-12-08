@@ -31,6 +31,7 @@ CREATE TABLE `clients_table` (
 	FOREIGN KEY (`preset_id`) REFERENCES `obfuscator_presets_table`(`id`) ON UPDATE cascade ON DELETE set null
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX `clients_table_socks5_login_unique` ON `clients_table` (`socks5_login`);--> statement-breakpoint
 CREATE UNIQUE INDEX `clients_table_ipv4_address_unique` ON `clients_table` (`ipv4_address`);--> statement-breakpoint
 CREATE UNIQUE INDEX `clients_table_ipv6_address_unique` ON `clients_table` (`ipv6_address`);--> statement-breakpoint
 CREATE TABLE `general_table` (

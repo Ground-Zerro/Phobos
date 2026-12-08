@@ -26,7 +26,7 @@ test('recovers from a failed spawn and a failed reconcile without retrying stale
     .mockRejectedValueOnce(new Error('database busy'));
   vi.stubGlobal('Database', {
     interfaces: { get: async () => ({ port: 51820 }) },
-    clients: { getSocks5PresetMembers: async () => [] },
+    clients: { provisionSocks5Members: async () => [] },
     obfuscatorPresets: { list },
   });
   const first = new ChildProcess();

@@ -1,4 +1,4 @@
-import { eq, sql, or, like, and, isNotNull } from 'drizzle-orm';
+import { eq, sql, or, like, and } from 'drizzle-orm';
 import { containsCidr, parseCidr } from 'cidr-tools';
 import { client } from './schema';
 import type { ClientCreateType, ClientType, UpdateClientType } from './types';
@@ -110,6 +110,29 @@ async function requirePreset(
   return preset;
 }
 
+async function uniqueSocks5Credentials(executor: DBExecutor) {
+  for (;;) {
+    const credentials = generateSocks5Credentials();
+    const taken = await executor.query.client
+      .findFirst({
+        where: eq(client.socks5Login, credentials.socks5Login),
+        columns: { id: true },
+      })
+      .execute();
+    if (!taken) return credentials;
+  }
+}
+
+async function assignSocks5Credentials(executor: DBExecutor, id: ID) {
+  const credentials = await uniqueSocks5Credentials(executor);
+  await executor
+    .update(client)
+    .set(credentials)
+    .where(eq(client.id, id))
+    .execute();
+  return credentials;
+}
+
 async function loadInterface(executor: DBExecutor) {
   const iface = await executor.query.wgInterface
     .findFirst({ where: eq(wgInterface.name, WG_INTERFACE_NAME) })
@@ -160,33 +183,41 @@ export class ClientService extends Repository<
     return this.statements.findById.execute({ id });
   }
 
-  async getSocks5PresetMembers() {
-    const [defaultPreset, rows] = await Promise.all([
-      resolvePreset(this.db, null),
-      this.db.query.client
+  provisionSocks5Members() {
+    return this.db.transaction(async (tx) => {
+      const presets = await tx.query.obfuscatorPreset
+        .findMany({ columns: { id: true, mode: true, isDefault: true } })
+        .execute();
+      const socks5Presets = new Set(
+        presets.filter((p) => p.mode === 'SOCKS5').map((p) => p.id)
+      );
+      const defaultPresetId = presets.find((p) => p.isDefault)?.id;
+      const rows = await tx.query.client
         .findMany({
-          where: and(isNotNull(client.socks5Login), eq(client.enabled, true)),
+          where: eq(client.enabled, true),
           columns: {
+            id: true,
             presetId: true,
             socks5Login: true,
             socks5Password: true,
           },
         })
-        .execute(),
-    ]);
+        .execute();
 
-    return rows.flatMap((r) => {
-      const presetId = r.presetId ?? defaultPreset?.id;
-      if (presetId === undefined || !r.socks5Login || !r.socks5Password) {
-        return [];
+      const members = [];
+      for (const row of rows) {
+        const presetId = row.presetId ?? defaultPresetId;
+        if (presetId === undefined || !socks5Presets.has(presetId)) continue;
+        const credentials =
+          row.socks5Login && row.socks5Password
+            ? {
+                socks5Login: row.socks5Login,
+                socks5Password: row.socks5Password,
+              }
+            : await assignSocks5Credentials(tx, row.id);
+        members.push({ presetId, ...credentials });
       }
-      return [
-        {
-          presetId,
-          socks5Login: r.socks5Login,
-          socks5Password: r.socks5Password,
-        },
-      ];
+      return members;
     });
   }
 
@@ -230,8 +261,9 @@ export class ClientService extends Repository<
           userId,
           interfaceId: iface.name,
           presetId: presetId ?? null,
-          socks5Login: isSocks5 ? generateSocks5Credential() : null,
-          socks5Password: isSocks5 ? generateSocks5Credential() : null,
+          ...(isSocks5
+            ? await uniqueSocks5Credentials(tx)
+            : { socks5Login: null, socks5Password: null }),
           expiresAt,
           privateKey,
           publicKey,
@@ -259,14 +291,10 @@ export class ClientService extends Repository<
     if (current?.socks5Login && current.socks5Password) {
       return { login: current.socks5Login, password: current.socks5Password };
     }
-    const login = generateSocks5Credential();
-    const password = generateSocks5Credential();
-    await this.db
-      .update(client)
-      .set({ socks5Login: login, socks5Password: password })
-      .where(eq(client.id, id))
-      .execute();
-    return { login, password };
+    const { socks5Login, socks5Password } = await this.db.transaction((tx) =>
+      assignSocks5Credentials(tx, id)
+    );
+    return { login: socks5Login, password: socks5Password };
   }
 
   delete(id: ID) {
@@ -302,8 +330,7 @@ export class ClientService extends Repository<
           })
           .execute();
         if (!current?.socks5Login || !current.socks5Password) {
-          values.socks5Login = generateSocks5Credential();
-          values.socks5Password = generateSocks5Credential();
+          Object.assign(values, await uniqueSocks5Credentials(tx));
         }
       } else {
         values.socks5Login = null;
