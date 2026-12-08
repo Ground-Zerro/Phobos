@@ -24,19 +24,31 @@ function socks5Runtime(
 }
 
 class WireGuard {
-  async saveConfig() {
-    const wgInterface = await Database.interfaces.get();
-    await this.#saveWireguardConfig(wgInterface);
-    await this.#syncWireguardConfig(wgInterface);
-    await this.#applyFirewallRules(wgInterface);
+  #configQueue = Promise.resolve();
+
+  #updateConfig(update: () => Promise<void>): Promise<void> {
+    const result = this.#configQueue.then(update);
+    this.#configQueue = result.catch(() => {});
+    return result;
   }
 
-  async Restart() {
-    const wgInterface = await Database.interfaces.get();
-    await wg.down(wgInterface.name).catch(() => {});
-    await this.#saveWireguardConfig(wgInterface);
-    await wg.up(wgInterface.name);
-    await this.#applyFirewallRules(wgInterface);
+  saveConfig() {
+    return this.#updateConfig(async () => {
+      const wgInterface = await Database.interfaces.get();
+      await this.#saveWireguardConfig(wgInterface);
+      await this.#syncWireguardConfig(wgInterface);
+      await this.#applyFirewallRules(wgInterface);
+    });
+  }
+
+  Restart() {
+    return this.#updateConfig(async () => {
+      const wgInterface = await Database.interfaces.get();
+      await wg.down(wgInterface.name).catch(() => {});
+      await this.#saveWireguardConfig(wgInterface);
+      await wg.up(wgInterface.name);
+      await this.#applyFirewallRules(wgInterface);
+    });
   }
 
   async #applyFirewallRules(wgInterface: InterfaceType) {
@@ -75,13 +87,10 @@ class WireGuard {
     result.push('');
 
     WG_DEBUG('Saving Config...');
-    await fs.writeFile(
-      `/etc/wireguard/${wgInterface.name}.conf`,
-      result.join('\n\n'),
-      {
-        mode: 0o600,
-      }
-    );
+    const configPath = `/etc/wireguard/${wgInterface.name}.conf`;
+    const stagingPath = `${configPath}.tmp`;
+    await fs.writeFile(stagingPath, result.join('\n\n'), { mode: 0o600 });
+    await fs.rename(stagingPath, configPath);
     WG_DEBUG('Config saved successfully.');
   }
 
@@ -189,7 +198,11 @@ class WireGuard {
     return encodeQRCode(config);
   }
 
-  async Startup() {
+  Startup() {
+    return this.#updateConfig(() => this.#startup());
+  }
+
+  async #startup() {
     WG_DEBUG('Starting WireGuard...');
     let wgInterface = await Database.interfaces.get();
 
@@ -256,9 +269,11 @@ class WireGuard {
     setInterval(run, 60 * 1000);
   }
 
-  async Shutdown() {
-    const wgInterface = await Database.interfaces.get();
-    await wg.down(wgInterface.name).catch(() => {});
+  Shutdown() {
+    return this.#updateConfig(async () => {
+      const wgInterface = await Database.interfaces.get();
+      await wg.down(wgInterface.name).catch(() => {});
+    });
   }
 
   async cronJob() {
