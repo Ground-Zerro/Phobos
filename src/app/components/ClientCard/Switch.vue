@@ -22,7 +22,10 @@ const toggleClient = useSubmit(
     `/api/client/${props.client.id}/${props.client.enabled ? 'disable' : 'enable'}`,
   { method: 'post' },
   {
-    revert: () => clientsStore.refresh(),
+    revert: (success) => {
+      if (!success) enabled.value = props.client.enabled;
+      return clientsStore.refresh();
+    },
     noSuccessToast: true,
   }
 );

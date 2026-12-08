@@ -6,6 +6,7 @@ import { Repository } from '#db/repository';
 import type { DBExecutor, DBType } from '#db/sqlite';
 import { WG_INTERFACE_NAME, userConfig, wgInterface } from '#db/schema';
 import { resolvePreset } from '#db/repositories/obfuscatorPreset/resolve';
+import { assertSocks5Capacity } from '#db/repositories/obfuscatorPreset/capacity';
 
 const PUBLIC_CLIENT_SHAPE = {
   with: {
@@ -49,11 +50,6 @@ function createPreparedStatement(db: DBType) {
       .prepare(),
     findById: db.query.client
       .findFirst({ where: eq(client.id, sql.placeholder('id')) })
-      .prepare(),
-    toggle: db
-      .update(client)
-      .set({ enabled: sql.placeholder('enabled') as never as boolean })
-      .where(eq(client.id, sql.placeholder('id')))
       .prepare(),
     delete: db
       .delete(client)
@@ -254,7 +250,7 @@ export class ClientService extends Repository<
       const preset = await requirePreset(tx, presetId);
       const isSocks5 = preset?.mode === 'SOCKS5';
 
-      return tx
+      const created = await tx
         .insert(client)
         .values({
           name,
@@ -277,11 +273,23 @@ export class ClientService extends Repository<
         })
         .returning({ clientId: client.id })
         .execute();
+      await assertSocks5Capacity(tx, presetId ?? null);
+      return created;
     });
   }
 
   toggle(id: ID, enabled: boolean) {
-    return this.statements.toggle.execute({ id, enabled });
+    return this.db.transaction(async (tx) => {
+      const [toggled] = await tx
+        .update(client)
+        .set({ enabled })
+        .where(eq(client.id, id))
+        .returning({ presetId: client.presetId })
+        .execute();
+      if (enabled && toggled) {
+        await assertSocks5Capacity(tx, toggled.presetId);
+      }
+    });
   }
 
   async ensureSocks5Credentials(
@@ -338,6 +346,9 @@ export class ClientService extends Repository<
       }
 
       await tx.update(client).set(values).where(eq(client.id, id)).execute();
+      if (data.enabled) {
+        await assertSocks5Capacity(tx, data.presetId);
+      }
     });
   }
 }

@@ -8,6 +8,7 @@ import {
   type ObfuscatorPresetUpdateType,
 } from './types';
 import { resolvePreset } from './resolve';
+import { assertSocks5Capacity } from './capacity';
 import { client as clientSchema } from '#db/schema';
 import { Repository } from '#db/repository';
 import type { DBType } from '#db/sqlite';
@@ -172,16 +173,21 @@ export class ObfuscatorPresetService extends Repository<
     if (data.target !== undefined) {
       values.target = data.target.trim() ? data.target.trim() : null;
     }
-    const updated = await this.db
-      .update(obfuscatorPreset)
-      .set(values)
-      .where(eq(obfuscatorPreset.id, id))
-      .returning()
-      .execute();
-    if (!updated[0]) {
-      throw new Error(`Obfuscator preset ${id} not found`);
-    }
-    return updated[0];
+    return this.db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(obfuscatorPreset)
+        .set(values)
+        .where(eq(obfuscatorPreset.id, id))
+        .returning()
+        .execute();
+      if (!updated) {
+        throw new Error(`Obfuscator preset ${id} not found`);
+      }
+      if (data.mode === 'SOCKS5') {
+        await assertSocks5Capacity(tx, id);
+      }
+      return updated;
+    });
   }
 
   async setDefault(id: number): Promise<void> {
@@ -206,6 +212,8 @@ export class ObfuscatorPresetService extends Repository<
         .set({ isDefault: true })
         .where(eq(obfuscatorPreset.id, id))
         .execute();
+
+      await assertSocks5Capacity(tx, id);
     });
   }
 
@@ -214,10 +222,13 @@ export class ObfuscatorPresetService extends Repository<
     if (row.isDefault) {
       throw new Error('Cannot delete the default obfuscator preset');
     }
-    await this.db
-      .delete(obfuscatorPreset)
-      .where(eq(obfuscatorPreset.id, id))
-      .execute();
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(obfuscatorPreset)
+        .where(eq(obfuscatorPreset.id, id))
+        .execute();
+      await assertSocks5Capacity(tx, null);
+    });
   }
 
   regenerateKey(id: number): Promise<ObfuscatorPresetType> {
