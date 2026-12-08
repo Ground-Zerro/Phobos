@@ -110,7 +110,6 @@ async function defaultRouteDevice(): Promise<string | undefined> {
 
 class ObfuscatorService {
   #processes = new Map<number, RunningPreset>();
-  #requiredPresets: number[] = [];
   #applyLock: Promise<void> = Promise.resolve();
   #reconcileTimer: ReturnType<typeof setTimeout> | null = null;
   #stopping = false;
@@ -215,20 +214,6 @@ class ObfuscatorService {
     return this.#applyLock;
   }
 
-  hasRunningPresets(): boolean {
-    return (
-      !this.#stopping &&
-      this.#requiredPresets.every((id) => {
-        const child = this.#processes.get(id)?.child;
-        return (
-          child?.pid !== undefined &&
-          child.exitCode === null &&
-          child.signalCode === null
-        );
-      })
-    );
-  }
-
   async #applyAllInner(): Promise<void> {
     const presets = await Database.obfuscatorPresets.list();
     const iface = await Database.interfaces.get();
@@ -240,12 +225,6 @@ class ObfuscatorService {
       list.push(`${m.socks5Login}:${m.socks5Password}`);
       membersByPreset.set(m.presetId, list);
     }
-
-    this.#requiredPresets = presets
-      .filter(
-        (preset) => preset.mode !== 'SOCKS5' || membersByPreset.has(preset.id)
-      )
-      .map((preset) => preset.id);
 
     const desired = new Set(presets.map((p) => p.id));
     for (const id of [...this.#processes.keys()]) {
