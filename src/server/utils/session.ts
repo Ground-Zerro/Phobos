@@ -77,6 +77,14 @@ export async function getCurrentUser(event: H3Event) {
         statusMessage: 'Session failed',
       });
     }
+
+    if (foundUser.totpVerified) {
+      throw createError({
+        statusCode: 401,
+        statusMessage:
+          'Basic Authorization is not available for accounts with two-factor authentication',
+      });
+    }
     user = foundUser;
   } else {
     throw createError({
