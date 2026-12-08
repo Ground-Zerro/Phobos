@@ -135,6 +135,13 @@ class ObfuscatorService {
 
     child.on('error', (err) => {
       OBFUSCATOR_DEBUG(`preset ${preset.id} spawn error: ${err.message}`);
+      if (
+        child.pid === undefined &&
+        this.#processes.get(preset.id)?.child === child
+      ) {
+        this.#processes.delete(preset.id);
+        this.#scheduleReconcile();
+      }
     });
   }
 
@@ -193,9 +200,10 @@ class ObfuscatorService {
     if (this.#stopping || this.#reconcileTimer) return;
     this.#reconcileTimer = setTimeout(() => {
       this.#reconcileTimer = null;
-      this.applyAll().catch((err) =>
-        OBFUSCATOR_DEBUG(`reconcile failed: ${(err as Error).message}`)
-      );
+      this.applyAll().catch((err) => {
+        OBFUSCATOR_DEBUG(`reconcile failed: ${(err as Error).message}`);
+        this.#scheduleReconcile();
+      });
     }, delayMs);
     this.#reconcileTimer.unref();
   }
