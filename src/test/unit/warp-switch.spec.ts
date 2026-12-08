@@ -12,6 +12,7 @@ afterEach(() => {
 });
 
 const HANDSHAKES = 'peer\t1700000000';
+const ROTATE_PORT = 'wg set warp0 listen-port 0';
 const IMPORTED = {
   privateKey: 'imported',
   peerPublicKey: 'peer',
@@ -176,6 +177,9 @@ test('keeps the stored config when an import in WAN mode never completes a hands
   await importing;
 
   expect(exec.mock.calls.at(-1)?.[0]).toContain('wg-quick down warp0');
+  expect(
+    exec.mock.calls.filter(([command]) => command === ROTATE_PORT)
+  ).toHaveLength(4);
   expect(fs.writeFile).toHaveBeenLastCalledWith(
     '/etc/wireguard/warp0.conf',
     'previous config',
@@ -214,4 +218,25 @@ test('makes WARP masquerading idempotent across repeated starts', () => {
     );
   }
   expect(postUp.filter((command) => command.includes(' -A '))).toHaveLength(4);
+});
+
+test('moves the tunnel to a new source port until WARP answers the handshake', async () => {
+  vi.useFakeTimers();
+  const { warpUpdate } = stubWarp();
+  const start = Date.now();
+  const rotatedAt: number[] = [];
+  const exec = vi.fn(async (command: string) => {
+    if (command === ROTATE_PORT) rotatedAt.push(Date.now() - start);
+    return command.includes('latest-handshakes') && rotatedAt.length === 2
+      ? HANDSHAKES
+      : '';
+  });
+  vi.stubGlobal('exec', exec);
+
+  const importing = WarpInterface.importConfig(IMPORTED);
+  await vi.runAllTimersAsync();
+  await importing;
+
+  expect(rotatedAt).toEqual([2500, 7500]);
+  expect(warpUpdate).toHaveBeenCalledExactlyOnceWith(IMPORTED);
 });

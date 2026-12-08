@@ -13,8 +13,9 @@ const WARP_INTERFACE = 'warp0';
 const WARP_TABLE = 200;
 export const WARP_FWMARK = 9224;
 const WARP_CONFIG_PATH = `/etc/wireguard/${WARP_INTERFACE}.conf`;
-const HANDSHAKE_RETRIES = 10;
-const HANDSHAKE_DELAY_MS = 1000;
+const WIREGUARD_REKEY_TIMEOUT_MS = 5000;
+const HANDSHAKE_SOURCE_PORTS = 5;
+const HANDSHAKE_POLL_MS = 500;
 const WARP_ONLINE_FLOOR_S = 135;
 const CONNECTIVITY_TIMEOUT_S = 5;
 const CONNECTIVITY_PROBE_URL = 'http://cp.cloudflare.com/generate_204';
@@ -167,6 +168,34 @@ class WarpInterfaceService {
     });
   }
 
+  async #establish() {
+    await this.#up();
+    if (!(await this.#awaitHandshake())) throw new WarpHandshakeError();
+  }
+
+  async #awaitHandshake(): Promise<boolean> {
+    for (let port = 0; port < HANDSHAKE_SOURCE_PORTS; port += 1) {
+      if (port > 0) {
+        await exec(`wg set ${WARP_INTERFACE} listen-port 0`);
+      }
+      const windowMs =
+        port === 0
+          ? WIREGUARD_REKEY_TIMEOUT_MS / 2
+          : WIREGUARD_REKEY_TIMEOUT_MS;
+      if (await this.#handshakeWithin(windowMs)) return true;
+    }
+    return false;
+  }
+
+  async #handshakeWithin(windowMs: number): Promise<boolean> {
+    const deadline = Date.now() + windowMs;
+    while ((await this.#latestHandshakeTs()) <= 0) {
+      if (Date.now() >= deadline) return false;
+      await new Promise((resolve) => setTimeout(resolve, HANDSHAKE_POLL_MS));
+    }
+    return true;
+  }
+
   async #down() {
     await exec(
       `if ip link show dev ${WARP_INTERFACE} >/dev/null 2>&1; then if [ -f ${WARP_CONFIG_PATH} ]; then wg-quick down ${WARP_INTERFACE}; else ip link del dev ${WARP_INTERFACE}; fi; fi`,
@@ -187,8 +216,7 @@ class WarpInterfaceService {
     try {
       await this.#down();
       await fs.writeFile(WARP_CONFIG_PATH, config, { mode: 0o600 });
-      await this.#up();
-      if (!(await this.#healthCheck())) throw new WarpHandshakeError();
+      await this.#establish();
       await commit?.();
     } catch (error) {
       await attemptWarpRollback('bring tunnel down', () => this.#down());
@@ -214,8 +242,7 @@ class WarpInterfaceService {
       { mode: 0o600 }
     );
     try {
-      await this.#up();
-      if (!(await this.#healthCheck())) throw new WarpHandshakeError();
+      await this.#establish();
     } finally {
       await attemptWarpRollback('bring probe tunnel down', () => this.#down());
       await attemptWarpRollback('restore configuration', () =>
@@ -256,10 +283,6 @@ class WarpInterfaceService {
       }, 0);
   }
 
-  async #handshakeEstablished(): Promise<boolean> {
-    return (await this.#latestHandshakeTs()) > 0;
-  }
-
   async status(): Promise<{ online: boolean; lastHandshakeAt: string | null }> {
     const wgInterface = await Database.interfaces.get();
     if (wgInterface.egressMode !== 'warp' || !wgInterface.enabled) {
@@ -289,16 +312,6 @@ class WarpInterfaceService {
     ).catch(() => '');
 
     return code.trim() === '204' || code.trim() === '200';
-  }
-
-  async #healthCheck(): Promise<boolean> {
-    for (let attempt = 0; attempt < HANDSHAKE_RETRIES; attempt += 1) {
-      if (await this.#handshakeEstablished()) {
-        return true;
-      }
-      await new Promise((resolve) => setTimeout(resolve, HANDSHAKE_DELAY_MS));
-    }
-    return false;
   }
 
   async enable() {
