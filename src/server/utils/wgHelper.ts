@@ -14,6 +14,8 @@ type ClientOptions = ServerOptions & { clientWgLocalPort: number };
 const wgExecutable =
   typeof WG_ENV !== 'undefined' ? WG_ENV.WG_EXECUTABLE : 'wg';
 
+export const WG_QUICK_TIMEOUT_MS = 300_000;
+
 export const wg = {
   generateServerPeer: (
     client: Omit<ClientType, 'createdAt' | 'updatedAt'>,
@@ -141,11 +143,15 @@ Endpoint = 127.0.0.1:${clientWgLocalPort}`;
   },
 
   up: (infName: string) => {
-    return exec(`${wgExecutable}-quick up ${infName}`);
+    return exec(`${wgExecutable}-quick up ${infName}`, {
+      timeoutMs: WG_QUICK_TIMEOUT_MS,
+    });
   },
 
   down: (infName: string) => {
-    return exec(`${wgExecutable}-quick down ${infName}`);
+    return exec(`${wgExecutable}-quick down ${infName}`, {
+      timeoutMs: WG_QUICK_TIMEOUT_MS,
+    });
   },
 
   sync: (infName: string) => {
