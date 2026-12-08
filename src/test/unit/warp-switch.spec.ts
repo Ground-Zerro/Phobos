@@ -6,11 +6,23 @@ vi.mock('node:fs/promises', { spy: true });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.clearAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 const HANDSHAKES = 'peer\t1700000000';
+const IMPORTED = {
+  privateKey: 'imported',
+  peerPublicKey: 'peer',
+  endpoint: 'example.com:2408',
+  addressV4: '172.16.0.2',
+  addressV6: '',
+  mtu: 1280,
+  presharedKey: '',
+  dns: '',
+  persistentKeepalive: 0,
+};
 
 function stubWarp({ active = false } = {}) {
   const interfaceUpdate = vi.fn().mockResolvedValue(undefined);
@@ -113,21 +125,57 @@ test('restores the active tunnel without saving a rejected imported config', asy
   });
   vi.stubGlobal('exec', exec);
 
-  await expect(
-    WarpInterface.importConfig({
-      privateKey: 'imported',
-      peerPublicKey: 'peer',
-      endpoint: 'example.com:2408',
-      addressV4: '172.16.0.2',
-      addressV6: '',
-      mtu: 1280,
-      presharedKey: '',
-      dns: '',
-      persistentKeepalive: 25,
-    })
-  ).rejects.toBe(startupError);
+  await expect(WarpInterface.importConfig(IMPORTED)).rejects.toBe(startupError);
 
   expect(attempts).toBe(2);
+  expect(fs.writeFile).toHaveBeenLastCalledWith(
+    '/etc/wireguard/warp0.conf',
+    'previous config',
+    { mode: 0o600 }
+  );
+  expect(warpUpdate).not.toHaveBeenCalled();
+  expect(interfaceUpdate).not.toHaveBeenCalled();
+});
+
+test('tests an imported config in WAN mode without routing client traffic through WARP', async () => {
+  const { interfaceUpdate, warpUpdate } = stubWarp();
+  const exec = vi.fn(async (command: string) =>
+    command.includes('latest-handshakes') ? HANDSHAKES : ''
+  );
+  vi.stubGlobal('exec', exec);
+
+  await WarpInterface.importConfig(IMPORTED);
+
+  const probe = String(vi.mocked(fs.writeFile).mock.calls[0]?.[1]);
+  expect(probe).toContain('Table = off');
+  expect(probe).toContain('PersistentKeepalive = 1');
+  expect(probe).not.toContain('PostUp');
+  const commands = exec.mock.calls.map(([command]) => command);
+  expect(commands.filter((c) => c === 'wg-quick up warp0')).toHaveLength(1);
+  expect(commands.some((c) => c.includes('ip rule add'))).toBe(false);
+  expect(commands.at(-1)).toContain('wg-quick down warp0');
+  expect(fs.writeFile).toHaveBeenLastCalledWith(
+    '/etc/wireguard/warp0.conf',
+    'previous config',
+    { mode: 0o600 }
+  );
+  expect(warpUpdate).toHaveBeenCalledExactlyOnceWith(IMPORTED);
+  expect(interfaceUpdate).not.toHaveBeenCalled();
+});
+
+test('keeps the stored config when an import in WAN mode never completes a handshake', async () => {
+  vi.useFakeTimers();
+  const { interfaceUpdate, warpUpdate } = stubWarp();
+  const exec = vi.fn(async (_command: string) => '');
+  vi.stubGlobal('exec', exec);
+
+  const importing = expect(
+    WarpInterface.importConfig(IMPORTED)
+  ).rejects.toThrow('WARP handshake failed');
+  await vi.runAllTimersAsync();
+  await importing;
+
+  expect(exec.mock.calls.at(-1)?.[0]).toContain('wg-quick down warp0');
   expect(fs.writeFile).toHaveBeenLastCalledWith(
     '/etc/wireguard/warp0.conf',
     'previous config',

@@ -18,6 +18,7 @@ const HANDSHAKE_DELAY_MS = 1000;
 const WARP_ONLINE_FLOOR_S = 135;
 const CONNECTIVITY_TIMEOUT_S = 5;
 const CONNECTIVITY_PROBE_URL = 'http://cp.cloudflare.com/generate_204';
+const PROBE_KEEPALIVE_S = 1;
 
 class WarpHandshakeError extends Error {
   constructor() {
@@ -43,6 +44,14 @@ function warpAddress(warp: WarpType, enableIpv6: boolean) {
     `${warp.addressV4}/32` +
     (enableIpv6 && warp.addressV6 ? `, ${warp.addressV6}/128` : '')
   );
+}
+
+function warpIdentity(warp: WarpType, enableIpv6: boolean): IniEntries {
+  return [
+    ['PrivateKey', warp.privateKey],
+    ['Address', warpAddress(warp, enableIpv6)],
+    ['MTU', warp.mtu],
+  ];
 }
 
 function warpPeer(warp: WarpType, enableIpv6: boolean): IniEntries {
@@ -119,9 +128,7 @@ class WarpInterfaceService {
       [
         'Interface',
         [
-          ['PrivateKey', warp.privateKey],
-          ['Address', warpAddress(warp, enableIpv6)],
-          ['MTU', warp.mtu],
+          ...warpIdentity(warp, enableIpv6),
           ['Table', WARP_TABLE],
           ['PostUp', postUp],
           ['PostDown', postDown],
@@ -131,16 +138,24 @@ class WarpInterfaceService {
     ]);
   }
 
+  buildProbeConfig(warp: WarpType, enableIpv6: boolean): string {
+    return renderIni([
+      ['Interface', [...warpIdentity(warp, enableIpv6), ['Table', 'off']]],
+      [
+        'Peer',
+        warpPeer(
+          { ...warp, persistentKeepalive: PROBE_KEEPALIVE_S },
+          enableIpv6
+        ),
+      ],
+    ]);
+  }
+
   buildUserConfig(warp: WarpType, enableIpv6: boolean): string {
     return renderIni([
       [
         'Interface',
-        [
-          ['PrivateKey', warp.privateKey],
-          ['Address', warpAddress(warp, enableIpv6)],
-          ['MTU', warp.mtu],
-          ['DNS', warp.dns || null],
-        ],
+        [...warpIdentity(warp, enableIpv6), ['DNS', warp.dns || null]],
       ],
       ['Peer', warpPeer(warp, enableIpv6)],
     ]);
@@ -167,12 +182,7 @@ class WarpInterfaceService {
   ) {
     const enableIpv6 = !WG_ENV.DISABLE_IPV6;
     const config = this.buildConfig(warp, wgInterface, enableIpv6);
-    const previous = await fs
-      .readFile(WARP_CONFIG_PATH, 'utf8')
-      .catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') throw error;
-        return null;
-      });
+    const previous = await this.#readConfig();
 
     try {
       await this.#down();
@@ -188,14 +198,46 @@ class WarpInterfaceService {
         )
       );
       await attemptWarpRollback('restore configuration', async () => {
-        if (previous === null) {
-          await fs.rm(WARP_CONFIG_PATH, { force: true });
-        } else {
-          await fs.writeFile(WARP_CONFIG_PATH, previous, { mode: 0o600 });
-          if (restoreTunnel) await this.#up();
-        }
+        await this.#restoreConfig(previous);
+        if (restoreTunnel && previous !== null) await this.#up();
       });
       throw error;
+    }
+  }
+
+  async #probe(warp: WarpType) {
+    const previous = await this.#readConfig();
+    await this.#down();
+    await fs.writeFile(
+      WARP_CONFIG_PATH,
+      this.buildProbeConfig(warp, !WG_ENV.DISABLE_IPV6),
+      { mode: 0o600 }
+    );
+    try {
+      await this.#up();
+      if (!(await this.#healthCheck())) throw new WarpHandshakeError();
+    } finally {
+      await attemptWarpRollback('bring probe tunnel down', () => this.#down());
+      await attemptWarpRollback('restore configuration', () =>
+        this.#restoreConfig(previous)
+      );
+    }
+  }
+
+  #readConfig(): Promise<string | null> {
+    return fs
+      .readFile(WARP_CONFIG_PATH, 'utf8')
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error;
+        return null;
+      });
+  }
+
+  async #restoreConfig(previous: string | null) {
+    if (previous === null) {
+      await fs.rm(WARP_CONFIG_PATH, { force: true });
+    } else {
+      await fs.writeFile(WARP_CONFIG_PATH, previous, { mode: 0o600 });
     }
   }
 
@@ -337,12 +379,19 @@ class WarpInterfaceService {
       Database.interfaces.get(),
     ]);
 
-    const wasActive = wgInterface.egressMode === 'warp' && wgInterface.enabled;
+    const imported = { ...warpRow, ...data };
 
-    await this.#activate({ ...warpRow, ...data }, wgInterface, wasActive, () =>
-      Database.warp.update(data)
-    );
-    WARP_DEBUG('WARP config imported and interface is up');
+    if (wgInterface.egressMode === 'warp' && wgInterface.enabled) {
+      await this.#activate(imported, wgInterface, true, () =>
+        Database.warp.update(data)
+      );
+      WARP_DEBUG('WARP config imported and interface is up');
+      return;
+    }
+
+    await this.#probe(imported);
+    await Database.warp.update(data);
+    WARP_DEBUG('WARP config imported, egress stays on WAN');
   }
 
   async Startup() {
