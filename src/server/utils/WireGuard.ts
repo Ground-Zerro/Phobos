@@ -299,7 +299,7 @@ class WireGuard {
     }
 
     if (needsSave) {
-      await this.saveConfig();
+      await Promise.all([this.saveConfig(), Obfuscator.applyAll()]);
     }
   }
 }
