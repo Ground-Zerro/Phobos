@@ -39,19 +39,24 @@ export default definePermissionEventHandler(
 
     await Database.interfaces.update(data);
     PhobosPackage.invalidate();
-    await WireGuard.saveConfig();
 
-    if (data.egressMode === 'warp' && prev.egressMode !== 'warp') {
-      try {
-        await WarpInterface.enable();
-      } catch (e) {
-        throw createError({
-          statusCode: 400,
-          statusMessage: (e as Error).message,
-        });
+    const egressChanged = data.egressMode !== prev.egressMode;
+    try {
+      await WireGuard.saveConfig();
+      if (egressChanged) {
+        await asBadRequest(() =>
+          data.egressMode === 'warp'
+            ? WarpInterface.enable()
+            : WarpInterface.disable()
+        );
       }
-    } else if (data.egressMode !== 'warp' && prev.egressMode === 'warp') {
-      await WarpInterface.disable();
+    } catch (error) {
+      if (egressChanged) {
+        await attemptWarpRollback('restore previous egress mode', () =>
+          Database.interfaces.update({ egressMode: prev.egressMode })
+        );
+      }
+      throw error;
     }
 
     if (publicIpChanged) {
