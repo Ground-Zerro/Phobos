@@ -5,8 +5,8 @@ RUN apk add --no-cache python3
 RUN npm install --global corepack@latest
 RUN corepack enable pnpm
 
-HEALTHCHECK --interval=30s --timeout=8s --start-period=60s --retries=5 CMD \
-    /usr/bin/timeout 8s wget -qO- http://localhost:${PORT:-51831}/ >/dev/null 2>&1
+COPY docker/healthcheck.sh /usr/local/bin/phobos-healthcheck
+HEALTHCHECK --interval=30s --timeout=8s --start-period=60s --retries=5 CMD ["/bin/sh", "/usr/local/bin/phobos-healthcheck"]
 
 RUN apk add --no-cache \
     curl \
