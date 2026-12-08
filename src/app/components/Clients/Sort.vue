@@ -1,8 +1,8 @@
 <template>
-  <BaseButton variant="primary" @click="toggleSort">
-    <IconsArrowDown v-if="globalStore.sortClient === true" class="mr-2 w-4" />
-    <IconsArrowUp v-else class="mr-2 w-4" />
-    <span class="text-sm">{{ $t('client.sort') }}</span>
+  <BaseButton variant="fill" @click="toggleSort">
+    <IconsArrowDown v-if="globalStore.sortClient === true" class="size-4" />
+    <IconsArrowUp v-else class="size-4" />
+    <span>{{ $t('client.sort') }}</span>
   </BaseButton>
 </template>
 

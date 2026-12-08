@@ -1,64 +1,65 @@
 <template>
-  <ClientCardCharts v-if="globalStore.uiShowCharts" :client="client" />
   <div
-    class="relative flex flex-col justify-between gap-3 px-3 py-3 sm:flex-row md:py-5"
+    class="relative flex flex-col gap-3 px-4 py-3.5 sm:px-6 sm:py-4"
+    :class="{ 'opacity-70': !client.enabled }"
   >
-    <div class="flex w-full items-center gap-3 md:gap-4">
-      <ClientCardAvatar :client="client" />
-      <div class="flex w-full flex-col gap-2 xxs:flex-row">
-        <div class="flex flex-grow flex-col gap-1">
-          <div class="flex items-center gap-2">
+    <div
+      class="flex flex-col justify-between gap-3.5 lg:flex-row lg:items-center"
+    >
+      <div class="flex min-w-0 flex-1 items-start gap-3.5 sm:items-center">
+        <ClientCardAvatar :client="client" />
+
+        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <ClientCardName :client="client" />
             <span
-              class="rounded px-1.5 py-0.5 text-[10px] font-medium"
-              :class="
-                isSocks5
-                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                  : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-              "
+              class="hr-pill h-[20px] px-2 text-[10.5px]"
+              :class="isSocks5 ? 'hr-pill-accent' : 'hr-pill-ok'"
               :title="$t('client.protocol')"
             >
               {{ isSocks5 ? 'SOCKS5' : 'WireGuard' }}
             </span>
             <span
-              class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-neutral-700/60 dark:text-neutral-300"
+              class="hr-pill h-[20px] px-2 text-[10.5px]"
               :title="$t('client.preset')"
             >
               {{ client.preset.name }}
             </span>
           </div>
+
           <div
-            class="flex flex-col text-xs text-gray-500 dark:text-neutral-400"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3"
           >
-            <div>
-              <ClientCardAddress :client="client" />
-            </div>
-            <div>
-              <ClientCardLastSeen :client="client" />
-            </div>
+            <ClientCardAddress :client="client" />
+            <ClientCardLastSeen :client="client" />
+            <ClientCardExpireDate :client="client" />
           </div>
-          <ClientCardExpireDate :client="client" />
+        </div>
+      </div>
+
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 pl-[52px] sm:justify-end sm:pl-0"
+      >
+        <div class="flex items-center gap-4">
+          <ClientCardTransfer :client="client" />
         </div>
 
         <div
-          class="mt-px flex shrink-0 items-center justify-end gap-2 text-xs text-gray-400 dark:text-neutral-400"
+          class="bg-surface-2/80 flex items-center gap-1.5 rounded-hr-s border border-line px-2 py-1"
         >
-          <ClientCardTransfer :client="client" />
+          <div class="flex items-center pr-1.5">
+            <ClientCardSwitch :client="client" />
+          </div>
+          <span class="h-4 w-px bg-line" aria-hidden="true" />
+          <ClientCardEdit :client="client" />
+          <ClientCardQRCode :client="client" />
+          <ClientCardConfig :client="client" />
+          <ClientCardInstallLinkBtn :client="client" />
         </div>
       </div>
     </div>
 
-    <div class="flex items-center justify-end">
-      <div
-        class="flex items-center justify-between gap-1 text-gray-400 dark:text-neutral-400"
-      >
-        <ClientCardSwitch :client="client" />
-        <ClientCardEdit :client="client" />
-        <ClientCardQRCode :client="client" />
-        <ClientCardConfig :client="client" />
-        <ClientCardInstallLinkBtn :client="client" />
-      </div>
-    </div>
+    <ClientCardCharts v-if="globalStore.uiShowCharts" :client="client" />
   </div>
 </template>
 

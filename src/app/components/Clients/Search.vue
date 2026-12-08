@@ -1,25 +1,24 @@
 <template>
-  <div class="relative">
-    <div class="relative flex h-full items-center">
-      <IconsMagnifyingGlass
-        class="absolute left-2.5 h-4 w-4 text-gray-400 dark:text-neutral-500"
-      />
-      <input
-        v-model="searchQuery"
-        type="text"
-        :placeholder="$t('client.search')"
-        class="w-full rounded bg-white px-8 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-gray-300 transition-all placeholder:text-gray-400 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-600 dark:bg-neutral-800 dark:text-white dark:ring-neutral-700 dark:placeholder:text-neutral-500 dark:focus:ring-red-700"
-        @input="updateSearch"
-      />
-      <button
-        v-if="searchQuery"
-        class="absolute right-2 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-gray-600 hover:bg-gray-300 hover:text-gray-800 dark:bg-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-600 dark:hover:text-neutral-100"
-        aria-label="Clear search"
-        @click="clearSearch"
-      >
-        <IconsClose class="h-3 w-3" />
-      </button>
-    </div>
+  <div class="relative w-full sm:w-64">
+    <IconsMagnifyingGlass
+      class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-4"
+    />
+    <input
+      v-model="searchQuery"
+      type="text"
+      :placeholder="$t('client.search')"
+      class="hr-control pl-9 pr-8"
+      @input="updateSearch"
+    />
+    <button
+      v-if="searchQuery"
+      type="button"
+      class="hr-icon-action absolute right-1.5 top-1/2 h-6 w-6 min-w-6 -translate-y-1/2 rounded-full"
+      aria-label="Clear search"
+      @click="clearSearch"
+    >
+      <IconsClose class="size-3.5" />
+    </button>
   </div>
 </template>
 

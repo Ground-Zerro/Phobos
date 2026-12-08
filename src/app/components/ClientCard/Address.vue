@@ -1,5 +1,5 @@
 <template>
-  <span class="inline-block">
+  <span class="font-mono text-[11.5px] text-ink-3">
     {{ client.ipv4Address }}, {{ client.ipv6Address }}
   </span>
 </template>

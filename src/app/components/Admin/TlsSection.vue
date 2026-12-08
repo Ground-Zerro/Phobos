@@ -1,26 +1,38 @@
 <template>
-  <FormGroup>
+  <section class="hr-subcard mt-5 flex flex-col gap-4 p-4 sm:p-5">
     <FormHeading :description="$t('admin.tls.desc')">
       {{ $t('admin.tls.title') }}
     </FormHeading>
 
     <div
       v-if="status === 'pending'"
-      class="text-sm text-gray-500 dark:text-neutral-400"
+      class="flex items-center gap-2 text-sm text-ink-3"
     >
-      {{ $t('general.loading') }}
+      <IconsLoading class="size-4 animate-spin text-accent" />
+      <span>{{ $t('general.loading') }}</span>
     </div>
 
-    <div v-else-if="state" class="flex flex-col gap-3">
+    <div v-else-if="state" class="flex flex-col gap-4">
       <div
-        class="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-sm dark:border-neutral-700 dark:bg-neutral-800"
+        class="hr-inset flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px]"
       >
-        <span class="font-medium text-gray-700 dark:text-neutral-200"
-          >{{ $t('admin.tls.current') }}:</span
+        <span class="font-medium text-ink-2">
+          {{ $t('admin.tls.current') }}
+        </span>
+        <span
+          class="hr-pill"
+          :class="state.origin === 'none' ? 'hr-pill-warn' : 'hr-pill-ok'"
         >
-        <span class="ml-2 text-gray-600 dark:text-neutral-300">{{
-          $t(`admin.tls.origin.${state.origin}`)
-        }}</span>
+          <span
+            class="hr-status-dot"
+            :class="
+              state.origin === 'none'
+                ? 'hr-status-dot-warn'
+                : 'hr-status-dot-ok'
+            "
+          />
+          {{ $t(`admin.tls.origin.${state.origin}`) }}
+        </span>
       </div>
 
       <TlsModeForm
@@ -30,7 +42,7 @@
         @submit="apply"
       />
     </div>
-  </FormGroup>
+  </section>
 </template>
 
 <script setup lang="ts">

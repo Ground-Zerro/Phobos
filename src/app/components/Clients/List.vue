@@ -1,10 +1,12 @@
 <template>
-  <div
-    v-for="client in clientsStore.clients"
-    :key="client.id"
-    class="relative overflow-hidden border-b border-solid border-gray-100 last:border-b-0 dark:border-neutral-600"
-  >
-    <ClientCard :client="client" />
+  <div class="divide-y divide-line">
+    <div
+      v-for="client in clientsStore.clients"
+      :key="client.id"
+      class="hover:bg-surface-2/50 relative overflow-hidden transition-colors"
+    >
+      <ClientCard :client="client" />
+    </div>
   </div>
 </template>
 

@@ -1,5 +1,5 @@
 <template>
-  <BaseDialog v-model:open="open" :trigger-class="triggerClass">
+  <BaseDialog v-model:open="open" :trigger-class="triggerClass" size="sm">
     <template #trigger>
       <slot />
     </template>
@@ -7,38 +7,45 @@
       {{ $t('client.new') }}
     </template>
     <template #description>
-      <div class="flex flex-col gap-2">
-        <div class="flex flex-col gap-1">
-          <FormTextField
+      <form class="flex flex-col gap-4" @submit.prevent="createClient">
+        <div class="flex flex-col gap-1.5">
+          <FormFieldHeader
             id="name"
-            v-model="name"
             :label="$t('client.name')"
             :description="$t('client.nameHint')"
           />
-          <p v-if="nameError" class="text-xs text-red-500">
+          <BaseInput
+            id="name"
+            v-model.trim="name"
+            name="name"
+            type="text"
+            autofocus
+          />
+          <p v-if="nameError" class="text-xs font-medium text-danger-ink">
             {{ nameError }}
           </p>
         </div>
-        <FormDateField
-          id="expiresAt"
-          v-model="expiresAt"
-          :label="$t('client.expireDate')"
-        />
+        <div class="flex flex-col gap-1.5">
+          <FormDateField
+            id="expiresAt"
+            v-model="expiresAt"
+            :label="$t('client.expireDate')"
+          />
+        </div>
         <ClientsPresetSelect
           id="presetId"
           v-model="presetId"
           :presets="selectable"
         />
-      </div>
+      </form>
     </template>
     <template #actions>
       <DialogClose as-child>
-        <BaseButton>{{ $t('dialog.cancel') }}</BaseButton>
+        <BaseButton variant="ghost">{{ $t('dialog.cancel') }}</BaseButton>
       </DialogClose>
       <BaseButton
         variant="primary"
         :disabled="!nameValid"
-        :class="{ 'cursor-not-allowed opacity-50': !nameValid }"
         @click="createClient"
       >
         {{ $t('client.create') }}

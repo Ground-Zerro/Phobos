@@ -1,10 +1,10 @@
 <template>
-  <div>
-    <p class="text-center text-lg">
+  <div class="flex flex-col gap-5">
+    <p class="text-center text-sm leading-relaxed text-ink-3">
       {{ $t('setup.createAdminDesc') }}
     </p>
-    <form class="mt-8 flex flex-col gap-3" @submit.prevent="submit">
-      <div class="flex flex-col">
+    <form class="flex flex-col gap-4" @submit.prevent="submit">
+      <div class="flex flex-col gap-1.5">
         <FormNullTextField
           id="username"
           v-model="username"
@@ -12,7 +12,7 @@
           :label="$t('general.username')"
         />
       </div>
-      <div class="flex flex-col">
+      <div class="flex flex-col gap-1.5">
         <FormPasswordField
           id="password"
           v-model="password"
@@ -20,7 +20,7 @@
           :label="$t('general.password')"
         />
       </div>
-      <div class="flex flex-col">
+      <div class="flex flex-col gap-1.5">
         <FormPasswordField
           id="confirmPassword"
           v-model="confirmPassword"
@@ -28,8 +28,8 @@
           :label="$t('general.confirmPassword')"
         />
       </div>
-      <div class="mt-4 flex justify-center">
-        <BaseButton variant="primary" type="submit">
+      <div class="mt-2 flex justify-center">
+        <BaseButton variant="primary" size="lg" type="submit" class="w-full">
           {{ $t('setup.createAccount') }}
         </BaseButton>
       </div>

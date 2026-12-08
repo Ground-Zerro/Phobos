@@ -2,6 +2,7 @@
   <main v-if="data">
     <FormElement @submit.prevent="submit">
       <FormGroup>
+        <FormHeading>{{ $t('pages.admin.hooks') }}</FormHeading>
         <FormTextArea
           id="PreUp"
           v-model="data.preUp"
@@ -23,11 +24,15 @@
           :label="$t('hooks.postDown')"
         />
       </FormGroup>
-      <FormGroup>
-        <FormHeading>{{ $t('form.actions') }}</FormHeading>
-        <FormPrimaryActionField type="submit" :label="$t('form.save')" />
-        <FormSecondaryActionField :label="$t('form.revert')" @click="revert" />
-      </FormGroup>
+
+      <div class="hr-subcard flex flex-wrap items-center gap-2.5 p-4 sm:p-5">
+        <BaseButton variant="primary" type="submit">
+          {{ $t('form.save') }}
+        </BaseButton>
+        <BaseButton variant="ghost" type="button" @click="revert">
+          {{ $t('form.revert') }}
+        </BaseButton>
+      </div>
     </FormElement>
   </main>
 </template>

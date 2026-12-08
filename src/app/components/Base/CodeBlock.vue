@@ -1,7 +1,9 @@
 <template>
-  <div class="overflow-x-auto rounded border-2 border-red-800 py-2">
+  <div
+    class="hr-inset overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-ink-2"
+  >
     <pre
-      class="mx-2 inline-block"
+      class="m-0 inline-block cursor-text select-all whitespace-pre"
       @click="selectCode"
     ><code ref="codeBlock">{{ code }}</code></pre>
   </div>

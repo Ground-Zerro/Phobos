@@ -2,6 +2,7 @@
   <main v-if="data">
     <FormElement @submit.prevent="submit">
       <FormGroup>
+        <FormHeading>{{ $t('form.sectionGeneral') }}</FormHeading>
         <FormNumberField
           id="mtu"
           v-model="data.mtu"
@@ -15,6 +16,7 @@
           :description="$t('admin.interface.deviceDesc')"
         />
       </FormGroup>
+
       <FormGroup>
         <FormHeading>{{ $t('admin.interface.firewall') }}</FormHeading>
         <FormSwitchField
@@ -24,6 +26,7 @@
           :description="$t('admin.interface.firewallEnabledDesc')"
         />
       </FormGroup>
+
       <FormGroup>
         <FormHeading>{{ $t('admin.interface.egress') }}</FormHeading>
         <FormSwitchField
@@ -33,37 +36,34 @@
           :description="$t('admin.interface.egressWarpDesc')"
         />
       </FormGroup>
+
       <FormGroup>
         <FormHeading>{{ $t('admin.interface.subnet') }}</FormHeading>
-        <FormTextField
+        <FormInfoField
           id="ipv4Cidr"
-          :model-value="data.ipv4Cidr"
-          :on-update:model-value="() => {}"
-          :disabled="true"
+          :data="data.ipv4Cidr"
           :label="$t('admin.interface.ipv4Cidr')"
           :description="$t('admin.interface.ipv4CidrDesc')"
         />
-        <FormTextField
+        <FormInfoField
           id="ipv6Cidr"
-          :model-value="data.ipv6Cidr"
-          :on-update:model-value="() => {}"
-          :disabled="true"
+          :data="data.ipv6Cidr"
           :label="$t('admin.interface.ipv6Cidr')"
           :description="$t('admin.interface.ipv6CidrDesc')"
         />
-        <AdminCidrDialog
-          trigger-class="col-span-2"
-          :ipv4-cidr="data.ipv4Cidr"
-          :ipv6-cidr="data.ipv6Cidr"
-          @change="changeCidr"
-        >
-          <FormSecondaryActionField
-            :label="$t('admin.interface.changeCidr')"
-            class="w-full"
-            tabindex="-1"
-          />
-        </AdminCidrDialog>
+        <div class="col-span-full pt-1">
+          <AdminCidrDialog
+            :ipv4-cidr="data.ipv4Cidr"
+            :ipv6-cidr="data.ipv6Cidr"
+            @change="changeCidr"
+          >
+            <BaseButton variant="accent" as="span">
+              {{ $t('admin.interface.changeCidr') }}
+            </BaseButton>
+          </AdminCidrDialog>
+        </div>
       </FormGroup>
+
       <FormGroup>
         <FormHeading>{{ $t('admin.interface.publicAddress') }}</FormHeading>
         <FormTextField
@@ -87,21 +87,25 @@
           :description="$t('admin.interface.publicDomainDesc')"
         />
       </FormGroup>
-      <FormGroup>
-        <FormHeading>{{ $t('form.actions') }}</FormHeading>
-        <FormPrimaryActionField type="submit" :label="$t('form.save')" />
-        <FormSecondaryActionField :label="$t('form.revert')" @click="revert" />
-        <AdminRestartInterfaceDialog
-          trigger-class="col-span-2"
-          @restart="restartInterface"
-        >
-          <FormSecondaryActionField
-            :label="$t('admin.interface.restart')"
-            class="w-full"
-            tabindex="-1"
-          />
+
+      <div
+        class="hr-subcard flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      >
+        <div class="flex flex-wrap items-center gap-2.5">
+          <BaseButton variant="primary" type="submit">
+            {{ $t('form.save') }}
+          </BaseButton>
+          <BaseButton variant="ghost" type="button" @click="revert">
+            {{ $t('form.revert') }}
+          </BaseButton>
+        </div>
+
+        <AdminRestartInterfaceDialog @restart="restartInterface">
+          <BaseButton variant="danger-outline" as="span">
+            {{ $t('admin.interface.restart') }}
+          </BaseButton>
         </AdminRestartInterfaceDialog>
-      </FormGroup>
+      </div>
     </FormElement>
   </main>
 </template>

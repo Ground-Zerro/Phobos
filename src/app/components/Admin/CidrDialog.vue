@@ -1,16 +1,32 @@
 <template>
-  <BaseDialog :trigger-class="triggerClass">
+  <BaseDialog :trigger-class="triggerClass" size="sm">
     <template #trigger><slot /></template>
     <template #title>{{ $t('admin.interface.changeCidr') }}</template>
     <template #description>
-      <FormGroup>
-        <FormTextField id="ipv4Cidr" v-model="ipv4Cidr" label="IPv4" />
-        <FormTextField id="ipv6Cidr" v-model="ipv6Cidr" label="IPv6" />
-      </FormGroup>
+      <div class="flex flex-col gap-3.5">
+        <div class="flex flex-col gap-1.5">
+          <FormLabel for="cidr-ipv4">IPv4</FormLabel>
+          <BaseInput
+            id="cidr-ipv4"
+            v-model.trim="ipv4Cidr"
+            type="text"
+            class="font-mono"
+          />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <FormLabel for="cidr-ipv6">IPv6</FormLabel>
+          <BaseInput
+            id="cidr-ipv6"
+            v-model.trim="ipv6Cidr"
+            type="text"
+            class="font-mono"
+          />
+        </div>
+      </div>
     </template>
     <template #actions>
       <DialogClose as-child>
-        <BaseButton>{{ $t('dialog.cancel') }}</BaseButton>
+        <BaseButton variant="ghost">{{ $t('dialog.cancel') }}</BaseButton>
       </DialogClose>
       <DialogClose as-child>
         <BaseButton

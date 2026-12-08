@@ -1,8 +1,5 @@
 <template>
-  <select
-    v-model="model"
-    class="rounded border-2 border-gray-100 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-800"
-  >
+  <select v-model="model" class="hr-control cursor-pointer pr-9">
     <option
       v-for="option in options"
       :key="String(option.value)"

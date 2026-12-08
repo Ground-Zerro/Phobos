@@ -1,25 +1,26 @@
 <template>
   <SelectRoot v-model="langProxy" :default-value="locale">
     <SelectTrigger
-      class="inline-flex h-8 items-center justify-around gap-2 rounded bg-gray-200 px-3 text-sm leading-none dark:bg-neutral-700 dark:text-neutral-400"
+      class="hr-pill-btn h-[38px] gap-1.5 px-3 text-xs"
       aria-label="Select language"
     >
-      <IconsLanguage class="size-3" />
-      <SelectValue />
-      <IconsArrowDown class="size-3" />
+      <IconsLanguage class="size-4 text-ink-3" />
+      <SelectValue class="max-xs:hidden" />
+      <IconsArrowDown class="size-3 text-ink-4" />
     </SelectTrigger>
 
     <SelectPortal>
       <SelectContent
-        class="min-w-28 rounded bg-gray-300 dark:bg-neutral-500"
+        class="z-[950] max-h-72 min-w-44 overflow-hidden rounded-hr-m border border-line bg-surface-1 shadow-popover"
         position="popper"
+        :side-offset="6"
       >
-        <SelectViewport class="p-2">
+        <SelectViewport class="p-1.5">
           <SelectItem
-            v-for="(option, index) in langs"
-            :key="index"
+            v-for="option in langs"
+            :key="option.code"
             :value="option.code"
-            class="relative flex h-6 items-center rounded px-3 text-sm leading-none outline-none hover:bg-red-800 hover:text-white data-[state=checked]:underline dark:text-white"
+            class="relative flex cursor-pointer items-center justify-between rounded-hr-xs px-3 py-1.5 text-[13px] font-medium text-ink-2 outline-none transition-colors hover:bg-surface-3 hover:text-ink-1 data-[highlighted]:bg-surface-3 data-[state=checked]:bg-accent-soft data-[highlighted]:text-ink-1 data-[state=checked]:text-accent-ink"
           >
             <SelectItemText>
               {{ option.name }}
@@ -40,5 +41,7 @@ watchEffect(() => {
   setLocale(langProxy.value);
 });
 
-const langs = locales.value.sort((a, b) => a.code.localeCompare(b.code));
+const langs = computed(() =>
+  [...locales.value].sort((a, b) => a.code.localeCompare(b.code))
+);
 </script>

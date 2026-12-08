@@ -1,9 +1,46 @@
 <template>
-  <main v-if="data">
+  <main v-if="data" class="flex flex-col gap-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <NuxtLink
+        to="/"
+        class="inline-flex items-center gap-1.5 rounded-hr-xs px-2.5 py-1.5 text-[13px] font-semibold text-ink-3 no-underline transition-colors hover:bg-surface-3 hover:text-ink-1"
+      >
+        <IconsChevronLeft class="size-4" />
+        <span>{{ $t('pages.clients') }}</span>
+      </NuxtLink>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <ClientsConfigDialog
+          :client-id="data.id"
+          :has-socks5="selectedPresetMode === 'SOCKS5'"
+        >
+          <BaseButton variant="fill" size="sm" as="span">
+            <IconsDocument class="size-4" />
+            <span>{{ $t('client.viewConfig') }}</span>
+          </BaseButton>
+        </ClientsConfigDialog>
+      </div>
+    </div>
+
     <Panel>
       <PanelHead>
         <PanelHeadTitle>
-          {{ data.name }}
+          <span class="truncate">{{ data.name }}</span>
+          <span
+            class="hr-pill"
+            :class="
+              selectedPresetMode === 'SOCKS5' ? 'hr-pill-accent' : 'hr-pill-ok'
+            "
+          >
+            {{ selectedPresetMode === 'SOCKS5' ? 'SOCKS5' : 'WireGuard' }}
+          </span>
+          <span class="hr-pill" :class="data.enabled ? 'hr-pill-ok' : ''">
+            <span
+              class="hr-status-dot"
+              :class="data.enabled ? 'hr-status-dot-ok' : ''"
+            />
+            {{ $t('client.enabled') }}
+          </span>
         </PanelHeadTitle>
       </PanelHead>
       <PanelBody>
@@ -29,6 +66,7 @@
               :label="$t('client.expireDate')"
             />
           </FormGroup>
+
           <FormGroup>
             <FormHeading>{{ $t('client.address') }}</FormHeading>
             <FormTextField
@@ -48,6 +86,7 @@
               :description="$t('client.endpointDesc')"
             />
           </FormGroup>
+
           <FormGroup>
             <FormHeading :description="$t('client.presetDesc')">
               {{ $t('client.preset') }}
@@ -74,11 +113,14 @@
                 :data="data.socks5Password"
                 :label="$t('client.socks5Password')"
               />
-              <p class="text-xs text-gray-500 dark:text-neutral-400">
+              <p
+                class="col-span-full rounded-hr-s border border-accent-line bg-accent-soft px-3.5 py-2.5 text-xs leading-relaxed text-accent-ink"
+              >
                 {{ $t('client.socks5CredentialsHint') }}
               </p>
             </template>
           </FormGroup>
+
           <FormGroup>
             <FormHeading :description="$t('client.allowedIpsDesc')">
               {{ $t('general.allowedIps') }}
@@ -89,6 +131,7 @@
               name="allowedIps"
             />
           </FormGroup>
+
           <FormGroup>
             <FormHeading :description="$t('client.serverAllowedIpsDesc')">
               {{ $t('client.serverAllowedIps') }}
@@ -98,6 +141,7 @@
               name="serverAllowedIps"
             />
           </FormGroup>
+
           <FormGroup v-if="globalStore.information?.firewallEnabled">
             <FormHeading :description="$t('client.firewallIpsDesc')">
               {{ $t('client.firewallIps') }}
@@ -108,12 +152,14 @@
               name="firewallIps"
             />
           </FormGroup>
+
           <FormGroup>
             <FormHeading :description="$t('client.dnsDesc')">
               {{ $t('general.dns') }}
             </FormHeading>
             <FormArrayField v-model="data.dns" nullable name="dns" />
           </FormGroup>
+
           <FormGroup>
             <FormHeading>{{ $t('form.sectionAdvanced') }}</FormHeading>
             <FormNumberField
@@ -129,6 +175,7 @@
               :label="$t('general.persistentKeepalive')"
             />
           </FormGroup>
+
           <FormGroup>
             <FormHeading :description="$t('client.hooksDescription')">
               {{ $t('client.hooks') }}
@@ -158,40 +205,37 @@
               :label="$t('hooks.postDown')"
             />
           </FormGroup>
-          <FormGroup>
-            <FormHeading>{{ $t('form.actions') }}</FormHeading>
-            <FormPrimaryActionField type="submit" :label="$t('form.save')" />
-            <FormSecondaryActionField
-              :label="$t('form.revert')"
-              @click="revert"
-            />
+
+          <div
+            class="hr-subcard flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          >
+            <div class="flex flex-wrap items-center gap-2.5">
+              <BaseButton variant="primary" type="submit">
+                {{ $t('form.save') }}
+              </BaseButton>
+              <BaseButton variant="ghost" type="button" @click="revert">
+                {{ $t('form.revert') }}
+              </BaseButton>
+              <ClientsConfigDialog
+                :client-id="data.id"
+                :has-socks5="selectedPresetMode === 'SOCKS5'"
+              >
+                <BaseButton variant="fill" as="span">
+                  {{ $t('client.viewConfig') }}
+                </BaseButton>
+              </ClientsConfigDialog>
+            </div>
+
             <ClientsDeleteDialog
-              trigger-class="col-span-2"
               :client-name="data.name"
               @delete="deleteClient"
             >
-              <FormSecondaryActionField
-                :label="$t('client.delete')"
-                class="w-full"
-                type="button"
-                tabindex="-1"
-                as="span"
-              />
+              <BaseButton variant="danger-outline" as="span">
+                <IconsTrash class="size-4" />
+                <span>{{ $t('client.delete') }}</span>
+              </BaseButton>
             </ClientsDeleteDialog>
-            <ClientsConfigDialog
-              trigger-class="col-span-2"
-              :client-id="data.id"
-              :has-socks5="selectedPresetMode === 'SOCKS5'"
-            >
-              <FormSecondaryActionField
-                :label="$t('client.viewConfig')"
-                class="w-full"
-                type="button"
-                tabindex="-1"
-                as="span"
-              />
-            </ClientsConfigDialog>
-          </FormGroup>
+          </div>
         </FormElement>
       </PanelBody>
     </Panel>

@@ -13,10 +13,11 @@
           v-model.trim="data.host"
           name="host"
           type="text"
-          class="w-full"
+          class="font-mono"
           placeholder="vpn.example.com"
         />
       </FormGroup>
+
       <FormGroup>
         <FormHeading :description="$t('admin.config.allowedIpsDesc')">
           {{ $t('general.allowedIps') }}
@@ -26,12 +27,14 @@
           name="defaultAllowedIps"
         />
       </FormGroup>
+
       <FormGroup>
         <FormHeading :description="$t('admin.config.dnsDesc')">
           {{ $t('general.dns') }}
         </FormHeading>
         <FormArrayField v-model="data.defaultDns" name="defaultDns" />
       </FormGroup>
+
       <FormGroup>
         <FormHeading>{{ $t('form.sectionAdvanced') }}</FormHeading>
         <FormNumberField
@@ -47,11 +50,15 @@
           :description="$t('admin.config.persistentKeepaliveDesc')"
         />
       </FormGroup>
-      <FormGroup>
-        <FormHeading>{{ $t('form.actions') }}</FormHeading>
-        <FormPrimaryActionField type="submit" :label="$t('form.save')" />
-        <FormSecondaryActionField :label="$t('form.revert')" @click="revert" />
-      </FormGroup>
+
+      <div class="hr-subcard flex flex-wrap items-center gap-2.5 p-4 sm:p-5">
+        <BaseButton variant="primary" type="submit">
+          {{ $t('form.save') }}
+        </BaseButton>
+        <BaseButton variant="ghost" type="button" @click="revert">
+          {{ $t('form.revert') }}
+        </BaseButton>
+      </div>
     </FormElement>
 
     <AdminTlsSection />

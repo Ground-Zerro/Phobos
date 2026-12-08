@@ -3,10 +3,10 @@
     :id="id"
     v-model:checked="data"
     :name="id"
-    class="relative flex h-6 w-10 cursor-default rounded-full bg-gray-200 shadow-sm focus-within:outline focus-within:outline-red-700 data-[state=checked]:bg-red-800 dark:bg-neutral-400"
+    class="focus-visible:ring-accent/40 relative inline-flex h-[22px] w-10 shrink-0 cursor-pointer items-center rounded-full bg-line-strong transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-accent"
   >
     <SwitchThumb
-      class="my-auto block h-4 w-4 translate-x-1 rounded-full bg-white shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[20px]"
+      class="block h-[18px] w-[18px] translate-x-0.5 rounded-full bg-surface-1 shadow-sm transition-transform duration-150 will-change-transform data-[state=checked]:translate-x-[20px] data-[state=checked]:bg-white"
     />
   </SwitchRoot>
 </template>

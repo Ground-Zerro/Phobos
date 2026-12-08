@@ -1,99 +1,112 @@
 <template>
-  <main class="flex flex-col gap-4">
-    <p class="whitespace-pre-line text-sm text-gray-600 dark:text-neutral-300">
-      {{ $t('admin.obfuscatorPresets.desc') }}
-    </p>
+  <main class="flex flex-col gap-5">
+    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+      <p class="whitespace-pre-line text-[13.5px] leading-relaxed text-ink-3">
+        {{ $t('admin.obfuscatorPresets.desc') }}
+      </p>
 
-    <div class="flex justify-end">
-      <BaseDialog v-model:open="createOpen">
-        <template #trigger>
-          <BaseButton variant="primary" as="span">{{
-            $t('admin.obfuscatorPresets.add')
-          }}</BaseButton>
-        </template>
-        <template #title>
-          {{ $t('admin.obfuscatorPresets.add') }}
-        </template>
-        <template #description>
-          <div class="flex flex-col gap-3">
-            <p class="text-sm text-gray-600 dark:text-neutral-300">
-              {{ $t('admin.obfuscatorPresets.addDesc') }}
-            </p>
-            <div class="flex flex-col gap-1">
-              <FormFieldLabel
-                :label="$t('admin.obfuscatorPresets.nameLabel')"
-                :hint="$t('admin.obfuscatorPresets.nameDesc')"
-              />
-              <BaseInput
-                v-model.trim="newPreset.name"
-                type="text"
-                placeholder="custom"
-              />
+      <div class="shrink-0">
+        <BaseDialog v-model:open="createOpen" size="sm">
+          <template #trigger>
+            <BaseButton variant="add" as="span">
+              <IconsPlus class="size-4" />
+              <span>{{ $t('admin.obfuscatorPresets.add') }}</span>
+            </BaseButton>
+          </template>
+          <template #title>
+            {{ $t('admin.obfuscatorPresets.add') }}
+          </template>
+          <template #description>
+            <div class="flex flex-col gap-3.5">
+              <p class="m-0 text-xs leading-relaxed text-ink-3">
+                {{ $t('admin.obfuscatorPresets.addDesc') }}
+              </p>
+              <div class="flex flex-col gap-1.5">
+                <FormFieldLabel
+                  :label="$t('admin.obfuscatorPresets.nameLabel')"
+                  :hint="$t('admin.obfuscatorPresets.nameDesc')"
+                />
+                <BaseInput
+                  v-model.trim="newPreset.name"
+                  type="text"
+                  placeholder="custom"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <FormFieldLabel
+                  :label="$t('admin.obfuscatorPresets.modeLabel')"
+                  :hint="$t('admin.obfuscatorPresets.modeDesc')"
+                />
+                <BaseSelect v-model="newPreset.mode" :options="modeOptions" />
+              </div>
             </div>
-            <div class="flex flex-col gap-1">
-              <FormFieldLabel
-                :label="$t('admin.obfuscatorPresets.modeLabel')"
-                :hint="$t('admin.obfuscatorPresets.modeDesc')"
-              />
-              <BaseSelect v-model="newPreset.mode" :options="modeOptions" />
-            </div>
-          </div>
-        </template>
-        <template #actions>
-          <DialogClose as-child>
-            <BaseButton>{{ $t('dialog.cancel') }}</BaseButton>
-          </DialogClose>
-          <BaseButton
-            variant="primary"
-            :disabled="!canCreate || creating"
-            @click="create"
-          >
-            {{ $t('dialog.create') }}
-          </BaseButton>
-        </template>
-      </BaseDialog>
+          </template>
+          <template #actions>
+            <DialogClose as-child>
+              <BaseButton variant="ghost">{{ $t('dialog.cancel') }}</BaseButton>
+            </DialogClose>
+            <BaseButton
+              variant="primary"
+              :disabled="!canCreate || creating"
+              @click="create"
+            >
+              {{ $t('dialog.create') }}
+            </BaseButton>
+          </template>
+        </BaseDialog>
+      </div>
     </div>
 
     <div v-if="presets" class="flex flex-col gap-4">
-      <div
+      <section
         v-for="p in presets"
         :key="p.id"
-        class="rounded-lg border-2 border-gray-100 p-4 dark:border-neutral-700"
-        :class="p.isDefault ? 'border-red-200 dark:border-red-900' : ''"
+        class="hr-subcard flex flex-col gap-4 p-4 sm:p-5"
+        :class="p.isDefault ? 'border-accent-line shadow-card-active' : ''"
       >
-        <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-lg font-medium">
-            {{ p.name }}
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-base font-semibold text-ink-1">
+              {{ p.name }}
+            </h3>
             <span
-              v-if="p.isDefault"
-              class="ml-2 rounded bg-red-800 px-2 py-0.5 text-xs text-white"
+              class="hr-pill"
+              :class="p.mode === 'SOCKS5' ? 'hr-pill-accent' : 'hr-pill-ok'"
             >
+              {{ p.mode === 'SOCKS5' ? 'SOCKS5' : 'WireGuard' }}
+            </span>
+            <span v-if="p.isDefault" class="hr-pill hr-pill-accent">
               {{ $t('admin.obfuscatorPresets.default') }}
             </span>
-          </h3>
-          <span class="text-xs text-gray-500 dark:text-neutral-400">
+          </div>
+
+          <span class="hr-pill tabular-nums">
             {{
               $t('admin.obfuscatorPresets.clientCount', { n: p.clientCount })
             }}
           </span>
         </div>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div class="flex flex-col gap-1">
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.nameLabel')"
               :hint="$t('admin.obfuscatorPresets.nameDesc')"
             />
             <BaseInput v-model.trim="p.name" type="text" />
           </div>
-          <div class="flex flex-col gap-1">
+
+          <div class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.modeLabel')"
               :hint="$t('admin.obfuscatorPresets.modeDesc')"
             />
             <BaseSelect v-model="p.mode" :options="modeOptions" />
           </div>
-          <div class="flex flex-col gap-1">
+
+          <div class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="
                 $t(
@@ -114,14 +127,19 @@
               <BaseInput
                 v-model.number="p.extPort"
                 type="number"
-                class="flex-1"
+                class="flex-1 font-mono"
               />
-              <BaseButton @click="presetAction(p.id, 'regenerate-port')">
+              <BaseButton
+                variant="fill"
+                type="button"
+                @click="presetAction(p.id, 'regenerate-port')"
+              >
                 {{ $t('admin.obfuscatorPresets.regeneratePort') }}
               </BaseButton>
             </div>
           </div>
-          <div v-if="p.mode === 'WIREGUARD'" class="flex flex-col gap-1">
+
+          <div v-if="p.mode === 'WIREGUARD'" class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.targetLabel')"
               :hint="$t('admin.obfuscatorPresets.targetDesc')"
@@ -129,10 +147,12 @@
             <BaseInput
               v-model.trim="p.target"
               type="text"
+              class="font-mono"
               :placeholder="$t('admin.obfuscatorPresets.targetPlaceholder')"
             />
           </div>
-          <div class="flex flex-col gap-1">
+
+          <div class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.sourceIfLabel')"
               :hint="$t('admin.obfuscatorPresets.sourceIfDesc')"
@@ -140,26 +160,33 @@
             <BaseInput
               v-model.trim="p.sourceIf"
               type="text"
+              class="font-mono"
               placeholder="AUTO"
             />
           </div>
-          <div class="flex flex-col gap-1 sm:col-span-2">
+
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.keyLabel')"
               :hint="$t('admin.obfuscatorPresets.keyDesc')"
             />
-            <div class="flex gap-2">
+            <div class="flex flex-col gap-2 sm:flex-row">
               <BaseInput
                 v-model.trim="p.key"
                 type="text"
                 class="flex-1 font-mono text-xs"
               />
-              <BaseButton @click="presetAction(p.id, 'regenerate-key')">
+              <BaseButton
+                variant="fill"
+                type="button"
+                @click="presetAction(p.id, 'regenerate-key')"
+              >
                 {{ $t('admin.obfuscatorPresets.regenerateKey') }}
               </BaseButton>
             </div>
           </div>
-          <div class="flex flex-col gap-1">
+
+          <div class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.maskingLabel')"
               :hint="
@@ -176,7 +203,8 @@
               @change="onMaskingChange(p)"
             />
           </div>
-          <div v-if="p.mode === 'SOCKS5'" class="flex flex-col gap-1">
+
+          <div v-if="p.mode === 'SOCKS5'" class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.mediaSsrcLabel')"
               :hint="$t('admin.obfuscatorPresets.mediaSsrcDesc')"
@@ -185,25 +213,24 @@
               v-model.number="p.mediaSsrc"
               type="number"
               min="0"
+              class="font-mono"
               :disabled="mediaSsrcDisabled(p)"
-              :class="mediaSsrcDisabled(p) ? 'opacity-50' : ''"
             />
-            <span
-              v-if="mediaSsrcDisabled(p)"
-              class="text-xs text-gray-500 dark:text-neutral-400"
-            >
+            <span v-if="mediaSsrcDisabled(p)" class="text-xs text-ink-4">
               {{ $t('admin.obfuscatorPresets.mediaSsrcDisabledNote') }}
             </span>
           </div>
-          <div class="flex flex-col gap-1">
+
+          <div class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.verboseLabel')"
               :hint="$t('admin.obfuscatorPresets.verboseDesc')"
             />
             <BaseSelect v-model="p.verbose" :options="verbosityOptions" />
           </div>
+
           <template v-if="p.mode === 'WIREGUARD'">
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1.5">
               <FormFieldLabel
                 :label="$t('admin.obfuscatorPresets.obfuscateBytesLabel')"
                 :hint="$t('admin.obfuscatorPresets.obfuscateBytesDesc')"
@@ -212,9 +239,11 @@
                 v-model.number="p.obfuscateBytes"
                 type="number"
                 min="0"
+                class="font-mono"
               />
             </div>
-            <div class="flex flex-col gap-1">
+
+            <div class="flex flex-col gap-1.5">
               <FormFieldLabel
                 :label="$t('admin.obfuscatorPresets.dummyLabel')"
                 :hint="$t('admin.obfuscatorPresets.dummyDesc')"
@@ -223,55 +252,77 @@
                 v-model.number="p.dummy"
                 type="number"
                 min="0"
+                class="font-mono"
                 :disabled="dummyDisabled(p)"
-                :class="dummyDisabled(p) ? 'opacity-50' : ''"
               />
-              <span
-                v-if="dummyDisabled(p)"
-                class="text-xs text-gray-500 dark:text-neutral-400"
-              >
+              <span v-if="dummyDisabled(p)" class="text-xs text-ink-4">
                 {{ $t('admin.obfuscatorPresets.dummyDisabledNote') }}
               </span>
             </div>
-            <div class="flex flex-col gap-1">
+
+            <div class="flex flex-col gap-1.5">
               <FormFieldLabel
                 :label="$t('admin.obfuscatorPresets.clientLocalPortLabel')"
                 :hint="$t('admin.obfuscatorPresets.clientLocalPortDesc')"
               />
-              <BaseInput v-model.number="p.clientWgLocalPort" type="number" />
+              <BaseInput
+                v-model.number="p.clientWgLocalPort"
+                type="number"
+                class="font-mono"
+              />
             </div>
           </template>
-          <div v-else class="flex flex-col gap-1">
+
+          <div v-else class="flex flex-col gap-1.5">
             <FormFieldLabel
               :label="$t('admin.obfuscatorPresets.clientLocalPortSocks5Label')"
               :hint="$t('admin.obfuscatorPresets.clientLocalPortSocks5Desc')"
             />
-            <BaseInput v-model.number="p.clientLocalPort" type="number" />
+            <BaseInput
+              v-model.number="p.clientLocalPort"
+              type="number"
+              class="font-mono"
+            />
           </div>
         </div>
 
-        <div class="mt-4 flex flex-wrap items-center gap-2">
-          <BaseButton variant="primary" @click="save(p)">
-            {{ $t('form.save') }}
-          </BaseButton>
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <BaseButton variant="primary" type="button" @click="save(p)">
+              {{ $t('form.save') }}
+            </BaseButton>
+            <BaseButton
+              v-if="!p.isDefault"
+              variant="accent"
+              type="button"
+              @click="presetAction(p.id, 'set-default')"
+            >
+              {{ $t('admin.obfuscatorPresets.setAsDefault') }}
+            </BaseButton>
+          </div>
+
           <BaseButton
             v-if="!p.isDefault"
-            @click="presetAction(p.id, 'set-default')"
-          >
-            {{ $t('admin.obfuscatorPresets.setAsDefault') }}
-          </BaseButton>
-          <BaseButton
-            v-if="!p.isDefault"
-            class="text-red-700 dark:text-red-400"
+            variant="danger-outline"
+            type="button"
             @click="remove(p.id)"
           >
-            {{ $t('dialog.delete') }}
+            <IconsTrash class="size-4" />
+            <span>{{ $t('dialog.delete') }}</span>
           </BaseButton>
         </div>
-      </div>
+      </section>
     </div>
 
-    <div v-else class="text-sm text-gray-500">{{ $t('general.loading') }}</div>
+    <div
+      v-else
+      class="flex items-center justify-center gap-2 py-10 text-sm text-ink-3"
+    >
+      <IconsLoading class="size-5 animate-spin text-accent" />
+      <span>{{ $t('general.loading') }}</span>
+    </div>
   </main>
 </template>
 

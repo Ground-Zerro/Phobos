@@ -1,58 +1,101 @@
 <template>
-  <main>
-    <UiBanner />
-    <form
-      class="mx-auto mt-10 flex w-64 flex-col gap-5 overflow-hidden rounded-md bg-white p-5 text-gray-700 shadow dark:bg-neutral-700 dark:text-neutral-200"
-      @submit.prevent="submit"
-    >
-      <div
-        class="mx-auto mb-5 mt-5 h-20 w-20 overflow-hidden rounded-full bg-red-800 dark:bg-red-800"
-      >
-        <IconsAvatar class="m-5 h-10 w-10 text-white dark:text-white" />
+  <main class="mx-auto w-full max-w-[400px]">
+    <div class="hr-panel p-7 sm:p-8">
+      <div class="mb-6 flex flex-col items-center gap-3 text-center">
+        <div
+          class="flex h-14 w-14 items-center justify-center rounded-hr-m border border-line bg-surface-2 p-2.5 shadow-card"
+        >
+          <img
+            src="/logo.png"
+            alt="PhobosWG"
+            class="h-full w-full object-contain"
+          />
+        </div>
+        <h1 class="text-[26px] font-bold tracking-tight text-ink-1">
+          Phobos<span class="text-accent">WG</span>
+        </h1>
       </div>
 
-      <BaseInput
-        v-model="username"
-        type="text"
-        :placeholder="$t('general.username')"
-        autocomplete="username"
-        autofocus
-        name="username"
-      />
+      <form class="flex flex-col gap-4" @submit.prevent="submit">
+        <div class="flex flex-col gap-1.5">
+          <label
+            for="login-username"
+            class="text-[13px] font-semibold text-ink-2"
+          >
+            {{ $t('general.username') }}
+          </label>
+          <BaseInput
+            id="login-username"
+            v-model="username"
+            type="text"
+            :placeholder="$t('general.username')"
+            autocomplete="username"
+            autofocus
+            name="username"
+            required
+          />
+        </div>
 
-      <BaseInput
-        v-model="password"
-        type="password"
-        name="password"
-        :placeholder="$t('general.password')"
-        autocomplete="current-password"
-      />
+        <div class="flex flex-col gap-1.5">
+          <label
+            for="login-password"
+            class="text-[13px] font-semibold text-ink-2"
+          >
+            {{ $t('general.password') }}
+          </label>
+          <div class="relative flex items-center">
+            <BaseInput
+              id="login-password"
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              name="password"
+              :placeholder="$t('general.password')"
+              autocomplete="current-password"
+              class="pr-10"
+              required
+            />
+            <button
+              type="button"
+              class="hr-icon-action absolute right-1.5 h-7 w-7 min-w-7"
+              :aria-pressed="showPassword"
+              @click="showPassword = !showPassword"
+            >
+              <IconsEyeSlash v-if="showPassword" class="size-4" />
+              <IconsEye v-else class="size-4" />
+            </button>
+          </div>
+        </div>
 
-      <BaseInput
-        v-if="totpRequired"
-        v-model="totp"
-        type="text"
-        name="totp"
-        :placeholder="$t('general.2faCode')"
-        autocomplete="one-time-code"
-        inputmode="numeric"
-        maxlength="6"
-        pattern="\d{6}"
-      />
+        <div v-if="totpRequired" class="flex flex-col gap-1.5">
+          <label for="login-totp" class="text-[13px] font-semibold text-ink-2">
+            {{ $t('general.2faCode') }}
+          </label>
+          <BaseInput
+            id="login-totp"
+            v-model="totp"
+            type="text"
+            name="totp"
+            :placeholder="$t('general.2faCode')"
+            autocomplete="one-time-code"
+            inputmode="numeric"
+            maxlength="6"
+            pattern="\d{6}"
+            class="text-center font-mono tracking-[0.25em]"
+          />
+        </div>
 
-      <button
-        class="rounded py-2 text-sm text-white shadow transition dark:text-white"
-        :class="{
-          'cursor-pointer bg-red-800 hover:bg-red-700 dark:bg-red-800 dark:hover:bg-red-700':
-            password && username,
-          'cursor-not-allowed bg-gray-200 dark:bg-neutral-800':
-            !password || !username,
-        }"
-      >
-        <IconsLoading v-if="authenticating" class="mx-auto w-5 animate-spin" />
-        <span v-else>{{ $t('login.signIn') }}</span>
-      </button>
-    </form>
+        <BaseButton
+          variant="primary"
+          size="lg"
+          type="submit"
+          class="mt-1 w-full"
+          :disabled="!password || !username || authenticating"
+        >
+          <IconsLoading v-if="authenticating" class="size-5 animate-spin" />
+          <span v-else>{{ $t('login.signIn') }}</span>
+        </BaseButton>
+      </form>
+    </div>
   </main>
 </template>
 
@@ -65,6 +108,7 @@ const toast = useToast();
 const { t } = useI18n();
 
 const authenticating = ref(false);
+const showPassword = ref(false);
 const username = ref<string>('');
 const password = ref<string>('');
 const totpRequired = ref(false);

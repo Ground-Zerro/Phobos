@@ -6,6 +6,7 @@
     :name="id"
     :autocomplete="autocomplete"
     :disabled="disabled"
+    class="font-mono text-xs"
   />
 </template>
 

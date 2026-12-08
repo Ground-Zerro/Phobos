@@ -1,10 +1,11 @@
 <template>
-  <div
-    class="break-all text-sm text-gray-700 md:text-base dark:text-neutral-200"
+  <NuxtLink
+    :to="`/clients/${client.id}`"
+    class="truncate text-[14.5px] font-semibold text-ink-1 no-underline transition-colors hover:text-accent-ink"
     :title="$t('client.createdOn') + $d(new Date(client.createdAt))"
   >
     {{ client.name }}
-  </div>
+  </NuxtLink>
 </template>
 
 <script setup lang="ts">

@@ -1,17 +1,26 @@
 <template>
   <main v-if="data">
-    <FormElement v-if="!data.registered" @submit.prevent="register">
-      <FormGroup>
-        <FormHeading>{{ $t('admin.warp.title') }}</FormHeading>
-        <p class="col-span-2 text-sm text-gray-500 dark:text-neutral-400">
-          {{ $t('admin.warp.intro') }}
-        </p>
-        <FormPrimaryActionField
-          type="submit"
-          :label="$t('admin.warp.register')"
-        />
-      </FormGroup>
-    </FormElement>
+    <div
+      v-if="!data.registered"
+      class="hr-subcard flex flex-col items-start gap-4 p-5 sm:p-6"
+    >
+      <div class="flex items-center gap-3">
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-hr-s border border-accent-line bg-accent-soft text-accent-ink"
+        >
+          <IconsGlobe class="size-5" />
+        </span>
+        <h3 class="text-base font-semibold text-ink-1">
+          {{ $t('admin.warp.title') }}
+        </h3>
+      </div>
+      <p class="text-sm leading-relaxed text-ink-3">
+        {{ $t('admin.warp.intro') }}
+      </p>
+      <BaseButton variant="primary" type="button" @click="register">
+        {{ $t('admin.warp.register') }}
+      </BaseButton>
+    </div>
 
     <FormElement v-else @submit.prevent="() => {}">
       <FormGroup>
@@ -21,35 +30,48 @@
             {{ $t('admin.warp.connection') }}
           </FormLabel>
         </div>
-        <span id="connection" class="flex items-center gap-2">
-          <template v-if="!egressActive">
-            <span
-              class="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400"
-            />
-            {{ $t('admin.warp.notActiveEgress') }}
-            <BaseTooltip :text="$t('admin.warp.notActiveEgressTip')">
-              <IconsInfo class="size-4" />
-            </BaseTooltip>
-          </template>
-          <template v-else>
-            <span
-              class="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-              :class="
-                data.online ? 'animate-pulse bg-green-500' : 'bg-gray-400'
-              "
-            />
+        <div
+          id="connection"
+          class="flex flex-wrap items-center justify-between gap-2.5"
+        >
+          <div class="flex items-center gap-1.5">
+            <template v-if="!egressActive">
+              <span class="hr-pill hr-pill-warn">
+                <span class="hr-status-dot hr-status-dot-warn" />
+                {{ $t('admin.warp.notActiveEgress') }}
+              </span>
+              <BaseTooltip :text="$t('admin.warp.notActiveEgressTip')">
+                <IconsInfo class="size-4" />
+              </BaseTooltip>
+            </template>
+            <template v-else>
+              <span class="hr-pill" :class="data.online ? 'hr-pill-ok' : ''">
+                <span
+                  class="hr-status-dot"
+                  :class="data.online ? 'hr-status-dot-ok animate-pulse' : ''"
+                />
+                {{
+                  data.online
+                    ? $t('admin.warp.online')
+                    : $t('admin.warp.offline')
+                }}
+              </span>
+            </template>
+          </div>
+
+          <BaseButton
+            variant="accent"
+            size="sm"
+            type="button"
+            :disabled="!egressActive || checking"
+            @click="checkNow"
+          >
             {{
-              data.online ? $t('admin.warp.online') : $t('admin.warp.offline')
+              checking ? $t('admin.warp.checking') : $t('admin.warp.checkNow')
             }}
-          </template>
-        </span>
-        <FormSecondaryActionField
-          :label="
-            checking ? $t('admin.warp.checking') : $t('admin.warp.checkNow')
-          "
-          :disabled="!egressActive || checking"
-          @click="checkNow"
-        />
+          </BaseButton>
+        </div>
+
         <FormInfoField
           id="deviceId"
           :label="$t('admin.warp.deviceId')"
@@ -85,10 +107,11 @@
               : $t('admin.warp.licenseUnset')
           "
         />
-        <FormSecondaryActionField
-          :label="$t('admin.warp.applyLicense')"
-          @click="applyLicense"
-        />
+        <div class="col-span-full flex justify-end pt-1">
+          <BaseButton variant="accent" type="button" @click="applyLicense">
+            {{ $t('admin.warp.applyLicense') }}
+          </BaseButton>
+        </div>
       </FormGroup>
 
       <FormGroup>
@@ -99,27 +122,30 @@
           :label="$t('admin.warp.intervalDays')"
           :description="$t('admin.warp.intervalDaysDesc')"
         />
-        <FormSecondaryActionField
-          :label="$t('form.save')"
-          @click="saveInterval"
-        />
+        <div class="col-span-full flex justify-end pt-1">
+          <BaseButton variant="primary" type="button" @click="saveInterval">
+            {{ $t('form.save') }}
+          </BaseButton>
+        </div>
       </FormGroup>
 
-      <FormGroup>
-        <FormHeading>{{ $t('form.actions') }}</FormHeading>
-        <FormSecondaryActionField
-          :label="$t('admin.warp.changeIp')"
-          @click="changeIp"
-        />
-        <FormSecondaryActionField
-          :label="$t('admin.warp.importConfig')"
-          @click="importOpen = true"
-        />
-        <FormSecondaryActionField
-          :label="$t('admin.warp.delete')"
-          @click="remove"
-        />
-      </FormGroup>
+      <div
+        class="hr-subcard flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      >
+        <div class="flex flex-wrap items-center gap-2.5">
+          <BaseButton variant="fill" type="button" @click="changeIp">
+            {{ $t('admin.warp.changeIp') }}
+          </BaseButton>
+          <BaseButton variant="fill" type="button" @click="importOpen = true">
+            {{ $t('admin.warp.importConfig') }}
+          </BaseButton>
+        </div>
+
+        <BaseButton variant="danger-outline" type="button" @click="remove">
+          <IconsTrash class="size-4" />
+          <span>{{ $t('admin.warp.delete') }}</span>
+        </BaseButton>
+      </div>
     </FormElement>
 
     <WarpImportDialog v-model:open="importOpen" @success="resetForm" />
