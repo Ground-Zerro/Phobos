@@ -366,7 +366,8 @@
       "device": "Thiết bị mạng",
       "cidrValid": "CIDR phải hợp lệ",
       "egressMode": "Chế độ đầu ra",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "Địa chỉ phải truy cập được từ bên ngoài; không cho phép 127.x.x.x, 0.0.0.0 và localhost"
     },
     "stringMalformed": "Chuỗi không đúng định dạng",
     "hook": "Hook",

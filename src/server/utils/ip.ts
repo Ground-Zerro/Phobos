@@ -27,3 +27,10 @@ export function isAssignableIP(cidr: ParsedCidr, address: string): boolean {
     number <= cidr.end - 1n
   );
 }
+
+const LOCAL_HOST_RE =
+  /^(?:(?:.+\.)?localhost|0(?:\.\d{1,3}){3}|127(?:\.\d{1,3}){3})$/i;
+
+export function isLocalHost(host: string): boolean {
+  return LOCAL_HOST_RE.test(host);
+}

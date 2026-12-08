@@ -237,7 +237,8 @@
       "device": "ডিভাইস",
       "cidrValid": "CIDR বৈধ হতে হবে",
       "egressMode": "বহির্গমন মোড",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "ঠিকানাটি বাইরে থেকে পৌঁছানোযোগ্য হতে হবে; 127.x.x.x, 0.0.0.0 এবং localhost অনুমোদিত নয়"
     },
     "stringMalformed": "স্ট্রিং বিকৃত",
     "hook": "হুক",

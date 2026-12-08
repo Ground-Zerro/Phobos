@@ -366,7 +366,8 @@
       "device": "Устройство",
       "cidrValid": "CIDR трябва да е валиден",
       "egressMode": "Режим на изход",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "Адресът трябва да е достъпен отвън; 127.x.x.x, 0.0.0.0 и localhost не са разрешени"
     },
     "stringMalformed": "Невалиден формат на низа",
     "hook": "Hook",

@@ -366,7 +366,8 @@
       "device": "Périphérique",
       "cidrValid": "CIDR doit être valide",
       "egressMode": "Mode de sortie",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "L'adresse doit être joignable depuis l'extérieur ; 127.x.x.x, 0.0.0.0 et localhost ne sont pas autorisés"
     },
     "stringMalformed": "La chaîne est malformée",
     "hook": "Hook",

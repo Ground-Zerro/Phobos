@@ -366,7 +366,8 @@
       "device": "Aygıt",
       "cidrValid": "Geçersiz CIDR",
       "egressMode": "Çıkış modu",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "Adres dışarıdan erişilebilir olmalıdır; 127.x.x.x, 0.0.0.0 ve localhost kullanılamaz"
     },
     "stringMalformed": "Hatalı format",
     "hook": "Hook",

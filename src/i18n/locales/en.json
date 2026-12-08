@@ -385,7 +385,8 @@
       "device": "Device",
       "cidrValid": "CIDR must be valid",
       "egressMode": "Egress mode",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "The address must be reachable from outside; 127.x.x.x, 0.0.0.0 and localhost are not allowed"
     },
     "installLink": {
       "token": "Install token"
