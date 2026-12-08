@@ -1,0 +1,52 @@
+name: E2E & Visual Regression
+
+on:
+  push:
+    branches: [main, feat/ui-redesign]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Production Docker Playwright E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+
+      - name: Install Playwright test dependencies
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Typecheck E2E suite
+        working-directory: e2e
+        run: npm run typecheck
+
+      - name: Run production Docker E2E & visual regression tests
+        run: bash e2e/run-docker-e2e.sh
+
+      - name: Upload Playwright report and visual artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14

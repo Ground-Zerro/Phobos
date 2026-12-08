@@ -1,0 +1,18 @@
+{
+  "name": "phobos-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:setup": "playwright test tests/setup.spec.ts",
+    "test:live": "playwright test tests/e2e-live.spec.ts",
+    "test:visual": "playwright test tests/visual-and-a11y.spec.ts",
+    "test:update-snapshots": "E2E_VISUAL_SNAPSHOTS=true playwright test tests/visual-and-a11y.spec.ts --update-snapshots",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.3"
+  }
+}
