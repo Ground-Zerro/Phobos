@@ -40,7 +40,11 @@
     "confirmPassword": "Potvrdit heslo",
     "loading": "Načítání...",
     "2fa": "Dvoufázové ověření",
-    "2faCode": "TOTP kód"
+    "2faCode": "TOTP kód",
+    "disabled": "Vypnuto",
+    "close": "Zavřít",
+    "showPassword": "Zobrazit heslo",
+    "hidePassword": "Skrýt heslo"
   },
   "setup": {
     "welcome": "Vítejte u první instalace PhobosWG",
@@ -79,7 +83,10 @@
   },
   "layout": {
     "toggleCharts": "Zobrazit/skrýt grafy",
-    "donate": "Přispět"
+    "donate": "Přispět",
+    "primaryNav": "Hlavní navigace",
+    "adminNav": "Sekce administrace",
+    "selectLanguage": "Vybrat jazyk"
   },
   "login": {
     "signIn": "Přihlásit se",
@@ -149,7 +156,11 @@
       "tooLong": "Název nesmí přesáhnout {max} znaků.",
       "invalidChars": "Povolena jsou pouze latinská písmena, číslice, pomlčka, tečka a {'@'} (bez mezer a jiných zvláštních znaků).",
       "duplicate": "Klient s tímto názvem již existuje."
-    }
+    },
+    "download": "Stahování",
+    "upload": "Nahrávání",
+    "clearSearch": "Vymazat hledání",
+    "edit": "Upravit klienta"
   },
   "dialog": {
     "change": "Změnit",

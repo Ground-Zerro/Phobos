@@ -67,8 +67,8 @@
         <div
           class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"
         >
-          <div class="flex flex-wrap items-center gap-2">
-            <h3 class="text-base font-semibold text-ink-1">
+          <div class="flex min-w-0 flex-wrap items-center gap-2">
+            <h3 class="min-w-0 break-all text-base font-semibold text-ink-1">
               {{ p.name }}
             </h3>
             <span
@@ -320,7 +320,7 @@
       v-else
       class="flex items-center justify-center gap-2 py-10 text-sm text-ink-3"
     >
-      <IconsLoading class="size-5 animate-spin text-accent" />
+      <IconsLoading class="size-5 animate-spin text-accent-ink" />
       <span>{{ $t('general.loading') }}</span>
     </div>
   </main>

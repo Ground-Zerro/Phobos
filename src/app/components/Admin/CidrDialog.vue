@@ -1,5 +1,5 @@
 <template>
-  <BaseDialog :trigger-class="triggerClass" size="sm">
+  <BaseDialog v-model:open="open" :trigger-class="triggerClass" size="sm">
     <template #trigger><slot /></template>
     <template #title>{{ $t('admin.interface.changeCidr') }}</template>
     <template #description>
@@ -48,6 +48,24 @@ const props = defineProps<{
   ipv6Cidr: string;
 }>();
 
+const open = ref(false);
 const ipv4Cidr = ref(props.ipv4Cidr);
 const ipv6Cidr = ref(props.ipv6Cidr);
+
+watch(open, (isOpen) => {
+  if (isOpen) {
+    ipv4Cidr.value = props.ipv4Cidr;
+    ipv6Cidr.value = props.ipv6Cidr;
+  }
+});
+
+watch(
+  () => [props.ipv4Cidr, props.ipv6Cidr] as const,
+  ([nextIpv4, nextIpv6]) => {
+    if (!open.value) {
+      ipv4Cidr.value = nextIpv4;
+      ipv6Cidr.value = nextIpv6;
+    }
+  }
+);
 </script>

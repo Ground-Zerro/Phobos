@@ -13,6 +13,10 @@
     <button
       type="button"
       class="hr-icon-action absolute right-1.5 h-7 w-7 min-w-7"
+      :aria-label="
+        visible ? $t('general.hidePassword') : $t('general.showPassword')
+      "
+      :title="visible ? $t('general.hidePassword') : $t('general.showPassword')"
       :aria-pressed="visible"
       @click="visible = !visible"
     >

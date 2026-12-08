@@ -1,5 +1,9 @@
 <template>
-  <BaseDialog v-model:open="open" size="sm">
+  <BaseDialog
+    v-model:open="open"
+    size="sm"
+    :trigger-aria-label="$t('client.showQR')"
+  >
     <template #trigger>
       <slot />
     </template>

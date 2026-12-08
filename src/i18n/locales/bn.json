@@ -39,7 +39,11 @@
     "confirmPassword": "পাসওয়ার্ড নিশ্চিত করুন",
     "loading": "লোড হচ্ছে...",
     "2fa": "দুই স্তরের যাচাইকরণ",
-    "2faCode": "TOTP কোড"
+    "2faCode": "TOTP কোড",
+    "disabled": "নিষ্ক্রিয়",
+    "close": "বন্ধ করুন",
+    "showPassword": "পাসওয়ার্ড দেখুন",
+    "hidePassword": "পাসওয়ার্ড লুকান"
   },
   "setup": {
     "welcome": "PhobosWG এর প্রথম সেটআপে স্বাগতম",
@@ -56,7 +60,10 @@
   },
   "layout": {
     "toggleCharts": "চার্ট দেখান/লুকান",
-    "donate": "ডোনেট"
+    "donate": "ডোনেট",
+    "primaryNav": "প্রধান নেভিগেশন",
+    "adminNav": "অ্যাডমিন বিভাগ",
+    "selectLanguage": "ভাষা নির্বাচন করুন"
   },
   "login": {
     "signIn": "সাইন ইন",
@@ -101,7 +108,11 @@
     "copyInstallLink": "Copy install command",
     "installLinkCopied": "Install command copied to clipboard",
     "installLinkFailed": "Failed to generate install link",
-    "downloadPackage": "Download install package"
+    "downloadPackage": "Download install package",
+    "download": "ডাউনলোড",
+    "upload": "আপলোড",
+    "clearSearch": "অনুসন্ধান মুছুন",
+    "edit": "ক্লায়েন্ট সম্পাদনা"
   },
   "dialog": {
     "change": "পরিবর্তন করুন",

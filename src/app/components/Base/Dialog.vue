@@ -1,6 +1,10 @@
 <template>
   <DialogRoot v-model:open="open" :modal="true">
-    <DialogTrigger v-if="$slots.trigger" :class="triggerClass">
+    <DialogTrigger
+      v-if="$slots.trigger"
+      :class="triggerClass"
+      :aria-label="triggerAriaLabel"
+    >
       <slot name="trigger" />
     </DialogTrigger>
     <DialogPortal>
@@ -17,25 +21,30 @@
           v-if="$slots.title"
           class="flex items-center justify-between gap-3 border-b border-line px-6 py-4"
         >
-          <DialogTitle class="m-0 text-[17px] font-semibold text-ink-1">
+          <DialogTitle
+            class="m-0 min-w-0 truncate text-[17px] font-semibold text-ink-1"
+          >
             <slot name="title" />
           </DialogTitle>
           <DialogClose as-child>
             <button
               type="button"
               class="hr-icon-action"
-              :aria-label="$t('dialog.cancel')"
+              :aria-label="$t('general.close')"
             >
               <IconsClose class="size-4" />
             </button>
           </DialogClose>
         </div>
         <div v-else class="flex justify-end px-4 pt-3">
+          <DialogTitle class="sr-only">
+            {{ triggerAriaLabel ?? $t('general.close') }}
+          </DialogTitle>
           <DialogClose as-child>
             <button
               type="button"
               class="hr-icon-action"
-              :aria-label="$t('dialog.cancel')"
+              :aria-label="$t('general.close')"
             >
               <IconsClose class="size-4" />
             </button>
@@ -51,7 +60,7 @@
 
         <div
           v-if="$slots.actions"
-          class="bg-surface-2/60 flex flex-wrap items-center justify-end gap-2.5 border-t border-line px-6 py-4"
+          class="flex flex-wrap items-center justify-end gap-2.5 border-t border-line bg-surface-2/60 px-6 py-4"
         >
           <slot name="actions" />
         </div>
@@ -70,9 +79,10 @@ const SIZE_CLASSES = {
 withDefaults(
   defineProps<{
     triggerClass?: string;
+    triggerAriaLabel?: string;
     size?: keyof typeof SIZE_CLASSES;
   }>(),
-  { triggerClass: undefined, size: 'md' }
+  { triggerClass: undefined, triggerAriaLabel: undefined, size: 'md' }
 );
 
 const open = defineModel<boolean>('open', { default: false });

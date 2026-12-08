@@ -12,7 +12,7 @@
           />
         </div>
         <h1 class="text-[26px] font-bold tracking-tight text-ink-1">
-          Phobos<span class="text-accent">WG</span>
+          Phobos<span class="text-accent-ink">WG</span>
         </h1>
       </div>
 
@@ -57,6 +57,16 @@
             <button
               type="button"
               class="hr-icon-action absolute right-1.5 h-7 w-7 min-w-7"
+              :aria-label="
+                showPassword
+                  ? $t('general.hidePassword')
+                  : $t('general.showPassword')
+              "
+              :title="
+                showPassword
+                  ? $t('general.hidePassword')
+                  : $t('general.showPassword')
+              "
               :aria-pressed="showPassword"
               @click="showPassword = !showPassword"
             >

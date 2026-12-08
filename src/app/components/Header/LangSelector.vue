@@ -2,7 +2,7 @@
   <SelectRoot v-model="langProxy" :default-value="locale">
     <SelectTrigger
       class="hr-pill-btn h-[38px] gap-1.5 px-3 text-xs"
-      aria-label="Select language"
+      :aria-label="$t('layout.selectLanguage')"
     >
       <IconsLanguage class="size-4 text-ink-3" />
       <SelectValue class="max-xs:hidden" />

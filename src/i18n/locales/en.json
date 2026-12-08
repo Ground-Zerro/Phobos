@@ -40,7 +40,11 @@
     "confirmPassword": "Confirm Password",
     "loading": "Loading...",
     "2fa": "Two Factor Authentication",
-    "2faCode": "TOTP Code"
+    "2faCode": "TOTP Code",
+    "disabled": "Disabled",
+    "close": "Close",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "setup": {
     "welcome": "Welcome to your first setup of PhobosWG",
@@ -79,7 +83,10 @@
   },
   "layout": {
     "toggleCharts": "Show/hide Charts",
-    "donate": "Donate"
+    "donate": "Donate",
+    "primaryNav": "Primary navigation",
+    "adminNav": "Admin sections",
+    "selectLanguage": "Select language"
   },
   "login": {
     "signIn": "Sign In",
@@ -149,7 +156,11 @@
       "tooLong": "Name must not exceed {max} characters.",
       "invalidChars": "Only Latin letters, digits, hyphen, dot and {'@'} are allowed (no spaces or other special characters).",
       "duplicate": "A client with this name already exists."
-    }
+    },
+    "download": "Download",
+    "upload": "Upload",
+    "clearSearch": "Clear search",
+    "edit": "Edit client"
   },
   "dialog": {
     "change": "Change",

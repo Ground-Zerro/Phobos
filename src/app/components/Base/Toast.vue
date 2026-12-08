@@ -31,7 +31,7 @@
       </ToastAction>
     </div>
     <ToastClose
-      aria-label="Close"
+      :aria-label="$t('general.close')"
       class="hr-icon-action -mr-1 -mt-1 h-7 w-7 min-w-7 text-ink-4 hover:text-ink-1"
     >
       <IconsClose class="size-3.5" aria-hidden />

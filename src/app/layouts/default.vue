@@ -2,11 +2,11 @@
   <div class="flex min-h-dvh flex-col bg-canvas text-ink-1">
     <template v-if="loggedIn">
       <header
-        class="bg-canvas/95 sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line px-4 py-3 backdrop-blur sm:px-7"
+        class="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:px-7"
       >
         <HeaderLogo />
 
-        <div class="flex items-center gap-2 sm:gap-2.5">
+        <div class="flex shrink-0 items-center gap-2 sm:gap-2.5">
           <HeaderChartToggle />
           <HeaderLangSelector />
           <HeaderThemeSwitch />
@@ -16,17 +16,19 @@
 
       <div class="flex min-h-0 flex-1 flex-col md:flex-row">
         <nav
-          aria-label="Primary navigation"
-          class="bg-canvas/95 sticky top-[63px] z-20 flex shrink-0 flex-row items-center justify-around gap-1 border-b border-line px-2 py-1.5 backdrop-blur md:static md:w-[92px] md:flex-col md:justify-start md:gap-1.5 md:border-b-0 md:border-r md:px-0 md:py-5"
+          :aria-label="$t('layout.primaryNav')"
+          class="sticky top-16 z-20 flex shrink-0 flex-row items-center justify-around gap-1 border-b border-line bg-canvas/95 px-2 py-1.5 backdrop-blur md:static md:w-[92px] md:flex-col md:justify-start md:gap-1.5 md:border-b-0 md:border-r md:px-0 md:py-5"
         >
           <NuxtLink
             to="/"
-            class="hr-nav-item max-md:h-[52px] max-md:w-auto max-md:flex-1"
+            class="hr-nav-item max-md:h-[52px] max-md:w-auto max-md:min-w-0 max-md:flex-1 max-md:px-1"
             :class="{ 'hr-nav-item-active': isClientsRoute }"
             :aria-current="isClientsRoute ? 'page' : undefined"
           >
             <IconsUsers class="size-[21px] shrink-0" />
-            <span class="max-w-[78px] truncate text-[10.5px] font-semibold">
+            <span
+              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[78px]"
+            >
               {{ $t('pages.clients') }}
             </span>
           </NuxtLink>
@@ -34,24 +36,28 @@
           <NuxtLink
             v-if="canAdmin"
             to="/admin"
-            class="hr-nav-item max-md:h-[52px] max-md:w-auto max-md:flex-1"
+            class="hr-nav-item max-md:h-[52px] max-md:w-auto max-md:min-w-0 max-md:flex-1 max-md:px-1"
             :class="{ 'hr-nav-item-active': isAdminRoute }"
             :aria-current="isAdminRoute ? 'page' : undefined"
           >
             <IconsSettings class="size-[21px] shrink-0" />
-            <span class="max-w-[78px] truncate text-[10.5px] font-semibold">
+            <span
+              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[78px]"
+            >
               {{ $t('pages.admin.panel') }}
             </span>
           </NuxtLink>
 
           <NuxtLink
             to="/me"
-            class="hr-nav-item max-md:h-[52px] max-md:w-auto max-md:flex-1"
+            class="hr-nav-item max-md:h-[52px] max-md:w-auto max-md:min-w-0 max-md:flex-1 max-md:px-1"
             :class="{ 'hr-nav-item-active': isMeRoute }"
             :aria-current="isMeRoute ? 'page' : undefined"
           >
             <IconsUserCircle class="size-[21px] shrink-0" />
-            <span class="max-w-[78px] truncate text-[10.5px] font-semibold">
+            <span
+              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[78px]"
+            >
               {{ $t('pages.me') }}
             </span>
           </NuxtLink>

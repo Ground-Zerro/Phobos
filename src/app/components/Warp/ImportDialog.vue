@@ -18,7 +18,7 @@
               type="button"
               class="hr-icon-action"
               :disabled="loading"
-              :aria-label="$t('dialog.cancel')"
+              :aria-label="$t('general.close')"
               @click="onCancel"
             >
               <IconsClose class="size-4" />
@@ -50,7 +50,7 @@
         </div>
 
         <div
-          class="bg-surface-2/60 flex flex-wrap items-center justify-end gap-2.5 border-t border-line px-6 py-4"
+          class="flex flex-wrap items-center justify-end gap-2.5 border-t border-line bg-surface-2/60 px-6 py-4"
         >
           <DialogClose as-child>
             <BaseButton variant="ghost" :disabled="loading" @click="onCancel">

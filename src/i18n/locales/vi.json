@@ -40,7 +40,11 @@
     "confirmPassword": "Xác nhận mật khẩu",
     "loading": "Đang tải...",
     "2fa": "Xác thực hai yếu tố",
-    "2faCode": "Mã TOTP"
+    "2faCode": "Mã TOTP",
+    "disabled": "Đã tắt",
+    "close": "Đóng",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu"
   },
   "setup": {
     "welcome": "Chào mừng đến với thiết lập đầu tiên của PhobosWG",
@@ -79,7 +83,10 @@
   },
   "layout": {
     "toggleCharts": "Hiện/ẩn biểu đồ",
-    "donate": "Ủng hộ"
+    "donate": "Ủng hộ",
+    "primaryNav": "Điều hướng chính",
+    "adminNav": "Mục quản trị",
+    "selectLanguage": "Chọn ngôn ngữ"
   },
   "login": {
     "signIn": "Đăng nhập",
@@ -149,7 +156,11 @@
       "tooLong": "Tên không được vượt quá {max} ký tự.",
       "invalidChars": "Chỉ cho phép chữ cái Latinh, chữ số, dấu gạch nối, dấu chấm và {'@'} (không có khoảng trắng hay ký tự đặc biệt khác).",
       "duplicate": "Đã tồn tại máy khách trùng tên."
-    }
+    },
+    "download": "Tải xuống",
+    "upload": "Tải lên",
+    "clearSearch": "Xóa tìm kiếm",
+    "edit": "Chỉnh sửa máy khách"
   },
   "dialog": {
     "change": "Thay đổi",

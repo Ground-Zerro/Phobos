@@ -40,7 +40,11 @@
     "confirmPassword": "Konfirmasi Kata Sandi",
     "loading": "Memuat...",
     "2fa": "Autentikasi Dua Faktor",
-    "2faCode": "Kode TOTP"
+    "2faCode": "Kode TOTP",
+    "disabled": "Nonaktif",
+    "close": "Tutup",
+    "showPassword": "Tampilkan kata sandi",
+    "hidePassword": "Sembunyikan kata sandi"
   },
   "setup": {
     "welcome": "Selamat datang di pengaturan pertama PhobosWG anda",
@@ -79,7 +83,10 @@
   },
   "layout": {
     "toggleCharts": "Tampilkan/sembunyikan Grafik",
-    "donate": "Donasi"
+    "donate": "Donasi",
+    "primaryNav": "Navigasi utama",
+    "adminNav": "Bagian admin",
+    "selectLanguage": "Pilih bahasa"
   },
   "login": {
     "signIn": "Masuk",
@@ -149,7 +156,11 @@
       "tooLong": "Nama tidak boleh melebihi {max} karakter.",
       "invalidChars": "Hanya huruf Latin, angka, tanda hubung, titik, dan {'@'} yang diizinkan (tanpa spasi atau karakter khusus lain).",
       "duplicate": "Klien dengan nama ini sudah ada."
-    }
+    },
+    "download": "Unduhan",
+    "upload": "Unggahan",
+    "clearSearch": "Hapus pencarian",
+    "edit": "Edit klien"
   },
   "dialog": {
     "change": "Ubah",

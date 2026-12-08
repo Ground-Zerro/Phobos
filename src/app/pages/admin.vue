@@ -12,7 +12,7 @@
 
       <div class="no-scrollbar overflow-x-auto pb-0.5">
         <nav
-          aria-label="Admin sections"
+          :aria-label="t('layout.adminNav')"
           class="hr-seg w-max min-w-full sm:w-fit sm:min-w-0"
         >
           <NuxtLink
@@ -40,7 +40,7 @@
           <component
             :is="activeMenuItem.icon"
             v-if="activeMenuItem.icon"
-            class="size-5 shrink-0 text-accent"
+            class="size-5 shrink-0 text-accent-ink"
           />
           <span>{{ activeMenuItem.name }}</span>
         </PanelHeadTitle>

@@ -24,22 +24,25 @@
 
     <Panel>
       <PanelHead>
-        <PanelHeadTitle>
-          <span class="truncate">{{ data.name }}</span>
+        <PanelHeadTitle class="flex-wrap">
+          <span class="min-w-0 truncate">{{ data.name }}</span>
           <span
-            class="hr-pill"
+            class="hr-pill shrink-0"
             :class="
               selectedPresetMode === 'SOCKS5' ? 'hr-pill-accent' : 'hr-pill-ok'
             "
           >
             {{ selectedPresetMode === 'SOCKS5' ? 'SOCKS5' : 'WireGuard' }}
           </span>
-          <span class="hr-pill" :class="data.enabled ? 'hr-pill-ok' : ''">
+          <span
+            class="hr-pill shrink-0"
+            :class="data.enabled ? 'hr-pill-ok' : ''"
+          >
             <span
               class="hr-status-dot"
               :class="data.enabled ? 'hr-status-dot-ok' : ''"
             />
-            {{ $t('client.enabled') }}
+            {{ data.enabled ? $t('client.enabled') : $t('general.disabled') }}
           </span>
         </PanelHeadTitle>
       </PanelHead>

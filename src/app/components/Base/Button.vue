@@ -1,9 +1,8 @@
 <template>
   <component
     :is="as"
-    :role="as === 'button' ? undefined : 'button'"
     :class="[
-      'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:pointer-events-none disabled:opacity-50',
       SIZE_CLASSES[size],
       VARIANT_CLASSES[variant],
     ]"

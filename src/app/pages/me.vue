@@ -3,7 +3,7 @@
     <Panel>
       <PanelHead>
         <PanelHeadTitle>
-          <IconsUserCircle class="size-5 text-accent" />
+          <IconsUserCircle class="size-5 text-accent-ink" />
           <span>{{ $t('pages.me') }}</span>
           <span
             v-if="authStore.userData?.username"
@@ -85,7 +85,7 @@
                 {{
                   authStore.userData?.totpVerified
                     ? $t('client.enabled')
-                    : $t('admin.warp.offline')
+                    : $t('general.disabled')
                 }}
               </span>
             </div>

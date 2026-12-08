@@ -40,7 +40,11 @@
     "confirmPassword": "Confirmar contraseña",
     "loading": "Cargando...",
     "2fa": "Autenticación en dos pasos",
-    "2faCode": "Código TOTP"
+    "2faCode": "Código TOTP",
+    "disabled": "Desactivado",
+    "close": "Cerrar",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña"
   },
   "setup": {
     "welcome": "Bienvenido a tu primera configuración de PhobosWG",
@@ -79,7 +83,10 @@
   },
   "layout": {
     "toggleCharts": "Mostrar/ocultar gráficos",
-    "donate": "Donar"
+    "donate": "Donar",
+    "primaryNav": "Navegación principal",
+    "adminNav": "Secciones de administración",
+    "selectLanguage": "Seleccionar idioma"
   },
   "login": {
     "signIn": "Iniciar sesión",
@@ -149,7 +156,11 @@
       "tooLong": "El nombre no debe superar los {max} caracteres.",
       "invalidChars": "Solo se permiten letras latinas, dígitos, guion, punto y {'@'} (sin espacios ni otros caracteres especiales).",
       "duplicate": "Ya existe un cliente con ese nombre."
-    }
+    },
+    "download": "Descarga",
+    "upload": "Subida",
+    "clearSearch": "Limpiar búsqueda",
+    "edit": "Editar cliente"
   },
   "dialog": {
     "change": "Cambiar",
