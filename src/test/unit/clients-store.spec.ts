@@ -50,6 +50,7 @@ function makeDto(overrides: Partial<WGClientReturn> = {}): WGClientReturn {
     latestHandshakeAt: null,
     transferRx: 0,
     transferTx: 0,
+    runtimeSampledAt: undefined,
     preset: { id: 1, name: 'default', isDefault: true, mode: 'WIREGUARD' },
     ...overrides,
   } as WGClientReturn;
@@ -328,6 +329,173 @@ describe('useClientsStore', () => {
       makeDto({ id: 1, name: 'admin-only-peer', transferTx: 1_000_000 }),
     ]);
     await pendingAdminRefresh;
+    expect(store.clients).toBeNull();
+    expect(store.summaryClients).toBeNull();
+  });
+
+  test('F1: repeated cached server snapshot within TTL does not skew next rate calculation', async () => {
+    const store = useClientsStore();
+
+    // 1. Fresh server snapshot at t=1000
+    fetchMock.mockResolvedValueOnce([
+      makeDto({ id: 1, transferTx: 1000, runtimeSampledAt: 1000 }),
+    ]);
+    await store.refresh();
+    expect(store.clients?.[0]?.transferTxCurrent).toBe(0);
+
+    // 2. Cached repeat (same runtimeSampledAt=1000) returned 490ms later (e.g. mutation refresh)
+    vi.advanceTimersByTime(490);
+    fetchMock.mockResolvedValueOnce([
+      makeDto({ id: 1, transferTx: 1000, runtimeSampledAt: 1000 }),
+    ]);
+    await store.refresh();
+    expect(store.clients?.[0]?.transferTxCurrent).toBe(0);
+
+    // 3. Fresh snapshot 15ms later (505ms after first server snapshot): +505 bytes -> 1000 B/s (NOT 33667 B/s)
+    vi.advanceTimersByTime(15);
+    fetchMock.mockResolvedValueOnce([
+      makeDto({ id: 1, transferTx: 1505, runtimeSampledAt: 1505 }),
+    ]);
+    await store.refresh();
+    expect(store.clients?.[0]?.transferTxCurrent).toBe(1000);
+
+    // 4. Fresh idle snapshot 1s later (same counter, newer server timestamp) -> 0 B/s
+    vi.advanceTimersByTime(1000);
+    fetchMock.mockResolvedValueOnce([
+      makeDto({ id: 1, transferTx: 1505, runtimeSampledAt: 2505 }),
+    ]);
+    await store.refresh();
+    expect(store.clients?.[0]?.transferTxCurrent).toBe(0);
+  });
+
+  test('F2: switching SOCKS5 preset with same socks5Login resets series even when new counter is higher', async () => {
+    const store = useClientsStore();
+
+    fetchMock.mockResolvedValueOnce([
+      makeDto({
+        id: 7,
+        socks5Login: 'sameLogin',
+        transferTx: 1000,
+        runtimeSampledAt: 1000,
+        preset: { id: 1, name: 's5-a', isDefault: false, mode: 'SOCKS5' },
+      }),
+    ]);
+    await store.refresh();
+    expect(store.clients?.[0]?.transferTxCurrent).toBe(0);
+
+    vi.advanceTimersByTime(1000);
+    fetchMock.mockResolvedValueOnce([
+      makeDto({
+        id: 7,
+        socks5Login: 'sameLogin',
+        transferTx: 7000,
+        runtimeSampledAt: 2000,
+        preset: { id: 2, name: 's5-b', isDefault: false, mode: 'SOCKS5' },
+      }),
+    ]);
+    await store.refresh();
+    expect(store.clients?.[0]?.transferTxCurrent).toBe(0);
+  });
+
+  test('F3: local filter preserves SQL LIKE % and _ wildcards without extra fetches', async () => {
+    const store = useClientsStore();
+    fetchMock.mockResolvedValueOnce([
+      makeDto({ id: 1, name: 'Laptop-Office', ipv4Address: '10.8.0.15' }),
+      makeDto({ id: 2, name: 'Phone-Home', ipv4Address: '10.8.10.15' }),
+    ]);
+    await store.refresh();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    store.setSearchQuery('Laptop%Office');
+    expect(store.clients?.map((c) => c.id)).toEqual([1]);
+
+    store.setSearchQuery('10.8._.15');
+    expect(store.clients?.map((c) => c.id)).toEqual([1]);
+
+    store.setSearchQuery('%');
+    expect(store.clients?.map((c) => c.id)).toEqual([1, 2]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('F4: preserves error state during delayed automatic retry and pauses polling after 403 until manual retry', async () => {
+    const store = useClientsStore();
+
+    // Initial 503 failure
+    fetchMock.mockRejectedValueOnce({
+      statusCode: 503,
+      data: { message: 'Backend down' },
+    });
+    await store.refresh();
+    expect(store.status).toBe('error');
+    expect(store.error).toBe('Backend down');
+    expect(store.isRefreshing).toBe(false);
+
+    // Delayed background retry: status must stay 'error' (never flip to 'loading') while isRefreshing is true
+    const slowRetry = deferred<WGClientReturn[]>();
+    fetchMock.mockReturnValueOnce(slowRetry.promise);
+    const retryPromise = store.refresh({ fromPolling: true });
+    expect(store.status).toBe('error');
+    expect(store.error).toBe('Backend down');
+    expect(store.isRefreshing).toBe(true);
+
+    slowRetry.resolve([makeDto({ id: 1, name: 'recovered' })]);
+    await retryPromise;
+    expect(store.status).toBe('ready');
+    expect(store.error).toBeNull();
+    expect(store.isRefreshing).toBe(false);
+
+    // 403 pauses automatic polling until explicit manual retry
+    fetchMock.mockRejectedValueOnce({
+      statusCode: 403,
+      data: { message: 'Permission denied' },
+    });
+    await store.refresh();
+    expect(store.status).toBe('error');
+    expect(store.clients).toBeNull();
+    const callsAfter403 = fetchMock.mock.calls.length;
+
+    await store.refresh({ fromPolling: true });
+    expect(fetchMock).toHaveBeenCalledTimes(callsAfter403);
+
+    const manualRetry = deferred<WGClientReturn[]>();
+    fetchMock.mockReturnValueOnce(manualRetry.promise);
+    const manualPromise = store.refresh();
+    expect(fetchMock).toHaveBeenCalledTimes(callsAfter403 + 1);
+    expect(store.status).toBe('error');
+    expect(store.isRefreshing).toBe(true);
+
+    manualRetry.resolve([makeDto({ id: 2, name: 'restored-access' })]);
+    await manualPromise;
+    expect(store.status).toBe('ready');
+    expect(store.clients?.map((c) => c.name)).toEqual(['restored-access']);
+  });
+
+  test('resets state and discards in-flight response when role changes for the same user ID', async () => {
+    const store = useClientsStore();
+    fetchMock.mockResolvedValueOnce([
+      makeDto({ id: 1, name: 'admin-peer-1' }),
+      makeDto({ id: 2, name: 'admin-peer-2' }),
+    ]);
+    await store.refresh();
+    expect(store.clients?.length).toBe(2);
+
+    const inFlightAdminPoll = deferred<WGClientReturn[]>();
+    fetchMock.mockReturnValueOnce(inFlightAdminPoll.promise);
+    const pending = store.refresh();
+
+    // Same user ID (1) & username ('admin'), but role changes from ADMIN (1) to CLIENT (2)
+    authUser.value = { id: 1, username: 'admin', role: 2 };
+    await nextTick();
+    expect(store.clients).toBeNull();
+    expect(store.summaryClients).toBeNull();
+    expect(store.status).toBe('idle');
+
+    // Late admin-scoped response must be ignored
+    inFlightAdminPoll.resolve([
+      makeDto({ id: 1, name: 'admin-peer-1' }),
+      makeDto({ id: 2, name: 'admin-peer-2' }),
+    ]);
+    await pending;
     expect(store.clients).toBeNull();
     expect(store.summaryClients).toBeNull();
   });

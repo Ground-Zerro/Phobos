@@ -22,8 +22,10 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await loginAsAdmin(page);
 
     let totalClientRequests = 0;
-    let phase: "baseline" | "rate" | "null-gap" | "recovered" = "baseline";
+    let phase: "baseline" | "cached-repeat" | "rate" | "null-gap" | "recovered" =
+      "baseline";
     let phaseTicks = 0;
+    let serverSnapshotAt = 1_700_000_000_000;
     let lastWgTx = 500_000_000;
     let lastWgRx = 100_000_000;
     let lastS5Tx = 80_000_000;
@@ -46,30 +48,43 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       }
 
       if (phase === "rate") {
+        // Exact 1000ms server snapshot delta: +3000 B/s down, +1000 B/s up
+        serverSnapshotAt += 1000;
         lastWgTx += 2500;
         lastWgRx += 750;
         lastS5Tx += 500;
         lastS5Rx += 250;
+      } else if (phase === "null-gap") {
+        serverSnapshotAt += 1000;
       } else if (phase === "recovered") {
+        // Exact 1000ms server snapshot delta after gap (+100 B down, +40 B up)
+        serverSnapshotAt += 1000;
         lastWgTx += 100;
         lastWgRx += 40;
       }
+      // In "baseline" and "cached-repeat", serverSnapshotAt stays unchanged (simulating 500ms backend cache)
 
       const staleIso = new Date(Date.now() - 4 * 60 * 1000).toISOString();
       const payload = baseClients.map((c) => {
         const base = expireHandshakes
           ? { ...c, latestHandshakeAt: staleIso }
           : c;
-        if (!c.enabled) return base;
+        if (!c.enabled) return { ...base, runtimeSampledAt: serverSnapshotAt };
         const isWg = c.preset.mode === "WIREGUARD";
 
         if (phase === "null-gap" && isWg) {
-          return { ...base, transferTx: null, transferRx: null };
+          return {
+            ...base,
+            transferTx: null,
+            transferRx: null,
+            runtimeSampledAt: serverSnapshotAt,
+          };
         }
         return {
           ...base,
           transferTx: isWg ? lastWgTx : lastS5Tx,
           transferRx: isWg ? lastWgRx : lastS5Rx,
+          runtimeSampledAt: serverSnapshotAt,
         };
       });
 
@@ -88,25 +103,29 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     const summarySection = page.locator("main > section").first();
     const statCards = summarySection.locator("> div");
 
-    // Advance to rate phase (+3000 B/s down, +1000 B/s up) and assert KB/s rate
+    // F1: Cached repeat (same serverSnapshotAt) keeps 0 B/s without moving baseline
+    phase = "cached-repeat";
+    phaseTicks = 0;
+    await expect.poll(() => phaseTicks, { timeout: 6000 }).toBeGreaterThanOrEqual(1);
+    await expect(statCards.nth(2)).toContainText("0 B/s");
+
+    // Advance to rate phase (+3000 B/s down, +1000 B/s up over exact 1000ms server snapshot delta)
     phase = "rate";
     phaseTicks = 0;
-    await expect(statCards.nth(2)).toContainText(/KB\/s/, { timeout: 10_000 });
-    await expect(statCards.nth(3)).toContainText(/(?:B|KB)\/s/);
-    await expect(statCards.nth(3)).not.toContainText("0 B/s");
+    await expect(statCards.nth(2)).toContainText("3 KB/s", { timeout: 10_000 });
+    await expect(statCards.nth(3)).toContainText("1 KB/s");
 
-    // D2: Trigger null counter gap for WG peer, wait for at least 1 tick, then recover with +100 B/tick
+    // D2: Trigger null counter gap for WG peer, then verify IMMEDIATELY on first recovered tick (no spike)
     phase = "null-gap";
     phaseTicks = 0;
     await expect.poll(() => phaseTicks, { timeout: 6000 }).toBeGreaterThanOrEqual(1);
 
     phase = "recovered";
     phaseTicks = 0;
-    await expect.poll(() => phaseTicks, { timeout: 6000 }).toBeGreaterThanOrEqual(2);
-    // Recovered rate must remain small (B/s), NEVER a 500 MB/s spike
+    await expect.poll(() => phaseTicks, { timeout: 6000 }).toBeGreaterThanOrEqual(1);
     await expect(statCards.nth(2)).not.toContainText("MB/s");
     await expect(statCards.nth(3)).not.toContainText("MB/s");
-    await expect(statCards.nth(2)).toContainText(/B\/s/);
+    await expect(statCards.nth(2)).toContainText(/\b\d+\s*B\/s/);
 
     // 1. Exact numerical StatStrip assertions:
     // Total=3, Enabled=2/3, Online=2 (disabled-stale-peer excluded), WG 1/2 · S5 1/1
@@ -128,9 +147,20 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect(firstRow).toContainText("500 MB");
     await expect(firstRow).toContainText("100 MB");
 
-    // 2. Single-request search (R3) & filter visibility across route return (D3)
+    // 2. Single-request search (R3), SQL LIKE wildcard parity (F3) & filter visibility across route return (D3)
     const requestsBeforeSearch = totalClientRequests;
     const searchInput = page.locator('input[placeholder*="Search" i]');
+    await searchInput.fill("socks5%peer");
+    await expect(
+      page.getByText("client_with_very_long_32char_nam", { exact: true }),
+    ).toBeHidden();
+    await expect(
+      page.getByText("socks5-proxy-peer", { exact: true }),
+    ).toBeVisible();
+    await searchInput.fill("10.8._.3");
+    await expect(
+      page.getByText("socks5-proxy-peer", { exact: true }),
+    ).toBeVisible();
     await searchInput.fill("socks5");
     await expect(
       page.getByText("client_with_very_long_32char_nam", { exact: true }),
@@ -273,8 +303,11 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       isDefault: false,
     };
 
-    let mode: "fail-500" | "ok" | "fail-503" | "fail-401" = "fail-500";
+    let mode: "fail-500" | "slow-fail-500" | "ok" | "fail-503" | "fail-401" =
+      "fail-500";
     let okTicks = 0;
+    let slowRetryObserved = false;
+    let releaseSlowRetry: (() => void) | null = null;
 
     await page.route("**/api/client**", async (route) => {
       const url = new URL(route.request().url());
@@ -283,6 +316,18 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
         return;
       }
       if (mode === "fail-500") {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "Simulated initial error" }),
+        });
+        return;
+      }
+      if (mode === "slow-fail-500") {
+        slowRetryObserved = true;
+        await new Promise<void>((resolve) => {
+          releaseSlowRetry = resolve;
+        });
         await route.fulfill({
           status: 500,
           contentType: "application/json",
@@ -324,7 +369,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       });
     });
 
-    // D4.1: Initial load fails -> shows error alert with Retry (never stuck in Loading...)
+    // D4.1 + F4: Initial load fails -> shows error alert with Retry, and keeps alert visible during delayed background retry
     await errors.allowErrors(
       [/status of 500/i, /Failed to load resource/i],
       async () => {
@@ -334,14 +379,28 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
         await expect(alert).toContainText(/failed to load clients/i);
         await expect(page.getByText("Loading...")).toHaveCount(0);
 
-        // Recover via Retry button
+        // Hold next automatic background poll: alert & Retry button must stay visible (F4)
+        mode = "slow-fail-500";
+        await expect
+          .poll(() => slowRetryObserved, { timeout: 6000 })
+          .toBe(true);
+        await expect(alert).toBeVisible();
+        await expect(alert).toContainText(/failed to load clients/i);
+        await expect(page.getByText("Loading...")).toHaveCount(0);
+        await expect(alert.getByRole("button", { name: /retry/i })).toBeDisabled();
+
+        // Release slow retry, then recover via manual Retry button
         mode = "ok";
+        releaseSlowRetry?.();
+        await expect(
+          alert.getByRole("button", { name: /retry/i }),
+        ).toBeEnabled();
         await alert.getByRole("button", { name: /retry/i }).click();
         await expect(
           page.getByText("client_with_very_long_32char_nam", { exact: true }),
         ).toBeVisible();
       },
-      { allow5xx: true },
+      { allow5xxUrl: /\/api\/client$/ },
     );
 
     // D4.2: Subsequent poll fails -> keeps snapshot + displays stale warning with timestamp & Retry
@@ -361,7 +420,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
         await staleBanner.getByRole("button", { name: /retry/i }).click();
         await expect(staleBanner).toBeHidden();
       },
-      { allow5xx: true },
+      { allow5xxUrl: /\/api\/client$/ },
     );
 
     // D5: 64-char preset name at 320px viewport must stay inside its card row without clipping

@@ -1,9 +1,11 @@
+import { createClient } from '@libsql/client';
 import { describe, expect, test } from 'vitest';
 import {
   advanceClientRuntime,
   clientSeriesKey,
   computeCounterRate,
   matchesClientFilter,
+  sessionScopeKey,
   TRANSFER_HISTORY_LENGTH,
   type ClientRuntimeInput,
 } from '../../app/utils/clientRuntime';
@@ -169,22 +171,160 @@ describe('advanceClientRuntime', () => {
     const r4 = advanceClientRuntime(r3, s5Rotated, 3000, false);
     expect(r4.transferTxCurrent).toBe(0);
   });
+
+  test('F1: ignores repeated cached server snapshots without shifting baseline, then computes exact rate on next fresh snapshot', () => {
+    const base = makeClient({
+      transferTx: 1000,
+      transferRx: 200,
+      runtimeSampledAt: 1000,
+    });
+
+    // 1. Fresh snapshot taken at server t=1000
+    const r1 = advanceClientRuntime(undefined, base, 1000, true);
+    expect(r1.transferTxCurrent).toBe(0);
+
+    // 2. Cached server snapshot (same runtimeSampledAt=1000) received at client t=1490
+    const r2 = advanceClientRuntime(r1, base, 1490, true);
+    expect(r2.transferTxCurrent).toBe(0);
+    expect(r2.txSample).toEqual({ bytes: 1000, sampledAt: 1000 });
+
+    // 3. Next fresh server snapshot at t=1505 (+505 bytes over 505ms => exact 1000 B/s, NOT 33667 B/s)
+    const r3 = advanceClientRuntime(
+      r2,
+      { ...base, transferTx: 1505, transferRx: 705, runtimeSampledAt: 1505 },
+      1505,
+      true
+    );
+    expect(r3.transferTxCurrent).toBe(1000);
+    expect(r3.transferRxCurrent).toBe(1000);
+
+    // 4. Fresh idle server snapshot at t=2505 (same counters, newer timestamp => 0 B/s)
+    const r4 = advanceClientRuntime(
+      r3,
+      { ...base, transferTx: 1505, transferRx: 705, runtimeSampledAt: 2505 },
+      2505,
+      true
+    );
+    expect(r4.transferTxCurrent).toBe(0);
+    expect(r4.transferRxCurrent).toBe(0);
+  });
+
+  test('F2: re-initializes counters and chart history when moving between SOCKS5 presets with the same login and higher counter', () => {
+    const preset1 = makeClient({
+      preset: { id: 1, mode: 'SOCKS5' },
+      socks5Login: 'shared01',
+      transferRx: 400,
+      transferTx: 1000,
+      runtimeSampledAt: 1000,
+    });
+
+    const r1 = advanceClientRuntime(undefined, preset1, 1000, true);
+    const r2 = advanceClientRuntime(
+      r1,
+      {
+        ...preset1,
+        transferRx: 900,
+        transferTx: 2000,
+        runtimeSampledAt: 2000,
+      },
+      2000,
+      true
+    );
+    expect(r2.transferTxCurrent).toBe(1000);
+
+    // Move same client (same login!) to SOCKS5 preset #2 with higher counter (7000 > 2000)
+    const preset2 = makeClient({
+      preset: { id: 2, mode: 'SOCKS5' },
+      socks5Login: 'shared01',
+      transferRx: 3000,
+      transferTx: 7000,
+      runtimeSampledAt: 3000,
+    });
+    expect(clientSeriesKey(preset2)).not.toBe(clientSeriesKey(preset1));
+
+    const r3 = advanceClientRuntime(r2, preset2, 3000, true);
+    expect(r3.transferTxCurrent).toBe(0);
+    expect(r3.transferRxCurrent).toBe(0);
+    expect(r3.transferTxSeries[0]!.data.every((v) => v === 0)).toBe(true);
+    expect(r3.txSample).toEqual({ bytes: 7000, sampledAt: 3000 });
+  });
 });
 
-describe('matchesClientFilter', () => {
-  const client = {
-    name: 'Laptop-Office',
-    ipv4Address: '10.8.0.15',
-    ipv6Address: 'fdcc:ad94::15',
-  };
+describe('matchesClientFilter SQL LIKE parity (F3)', () => {
+  const rows = [
+    {
+      id: 1,
+      name: 'Laptop-Office',
+      ipv4Address: '10.8.0.15',
+      ipv6Address: 'fdcc:ad94::15',
+    },
+    {
+      id: 2,
+      name: 'phone_1',
+      ipv4Address: '10.8.10.15',
+      ipv6Address: 'fdcc:ad94::20',
+    },
+    {
+      id: 3,
+      name: 'alpha.beta',
+      ipv4Address: '10x8x0x15',
+      ipv6Address: 'fdcc:0000::2',
+    },
+  ];
 
-  test('matches name, IPv4, and IPv6 case-insensitively', () => {
-    expect(matchesClientFilter(client, '')).toBe(true);
-    expect(matchesClientFilter(client, '   ')).toBe(true);
-    expect(matchesClientFilter(client, 'office')).toBe(true);
-    expect(matchesClientFilter(client, '10.8.0.15')).toBe(true);
-    expect(matchesClientFilter(client, 'FDCC:AD94')).toBe(true);
-    expect(matchesClientFilter(client, 'nonexistent')).toBe(false);
+  test('matches real @libsql/client SQL LIKE semantics including % and _ wildcards', async () => {
+    const db = createClient({ url: ':memory:' });
+    await db.execute(
+      'CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT, ipv4 TEXT, ipv6 TEXT)'
+    );
+    for (const r of rows) {
+      await db.execute({
+        sql: 'INSERT INTO clients (id, name, ipv4, ipv6) VALUES (?, ?, ?, ?)',
+        args: [r.id, r.name, r.ipv4Address, r.ipv6Address],
+      });
+    }
+
+    const queries = [
+      'Laptop%Office',
+      '10.8._.15',
+      '%',
+      '_',
+      ' OFFICE ',
+      '10.8.0.15',
+      'FDCC:AD94',
+      '%%%%Office',
+      'alpha.beta',
+      'nonexistent',
+    ];
+
+    for (const q of queries) {
+      const pattern = `%${q.trim()}%`;
+      const sqlResult = await db.execute({
+        sql: 'SELECT id FROM clients WHERE name LIKE ? OR ipv4 LIKE ? OR ipv6 LIKE ? ORDER BY id',
+        args: [pattern, pattern, pattern],
+      });
+      const sqlIds = sqlResult.rows.map((r) => Number(r.id));
+      const uiIds = rows
+        .filter((r) => matchesClientFilter(r, q))
+        .map((r) => r.id);
+      expect(uiIds, `Parity mismatch for query "${q}"`).toEqual(sqlIds);
+    }
+
+    // Explicitly verify wildcard behavior on key cases
+    expect(matchesClientFilter(rows[0]!, 'Laptop%Office')).toBe(true);
+    expect(matchesClientFilter(rows[0]!, '10.8._.15')).toBe(true);
+    expect(matchesClientFilter(rows[1]!, '10.8._.15')).toBe(false);
+    expect(matchesClientFilter(rows[2]!, '10.8.0.15')).toBe(false);
+    expect(matchesClientFilter(rows[0]!, '')).toBe(true);
+    expect(matchesClientFilter(rows[0]!, '   ')).toBe(true);
+    db.close();
+  });
+
+  test('sessionScopeKey distinguishes user ID, username, and role', () => {
+    expect(sessionScopeKey(null)).toBeNull();
+    expect(sessionScopeKey({ id: 1, username: 'admin', role: 1 })).not.toBe(
+      sessionScopeKey({ id: 1, username: 'admin', role: 2 })
+    );
   });
 });
 

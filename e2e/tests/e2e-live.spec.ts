@@ -678,7 +678,7 @@ test.describe.serial("Live production E2E flows", () => {
           await expect(page.getByText("e2e-admin-private")).toHaveCount(0);
           await page.unroute("**/api/client**", failClientHandler);
         },
-        { allow5xx: true },
+        { allow5xxUrl: /\/api\/client$/ },
       );
 
       errors.assertClean();

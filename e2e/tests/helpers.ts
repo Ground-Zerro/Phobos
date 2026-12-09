@@ -54,7 +54,7 @@ export interface ErrorGate {
   allowErrors: <T>(
     patterns: RegExp[],
     fn: () => Promise<T>,
-    options?: { allow5xx?: boolean }
+    options?: { allow5xxUrl?: RegExp }
   ) => Promise<T>;
   assertClean: () => void;
   reset: () => void;
@@ -65,7 +65,7 @@ export function attachErrorGate(page: Page): ErrorGate {
   const consoleErrors: string[] = [];
   const serverErrors: string[] = [];
   const allowedConsolePatterns: RegExp[] = [];
-  let allow5xxCount = 0;
+  const allowed5xxUrlPatterns: RegExp[] = [];
 
   page.on("pageerror", (err) => {
     const msg = err.message || String(err);
@@ -94,8 +94,12 @@ export function attachErrorGate(page: Page): ErrorGate {
   });
 
   page.on("response", (res) => {
-    if (res.status() >= 500 && allow5xxCount === 0) {
-      serverErrors.push(`${res.status()} ${res.url()}`);
+    if (res.status() >= 500) {
+      const url = res.url();
+      if (allowed5xxUrlPatterns.some((pattern) => pattern.test(url))) {
+        return;
+      }
+      serverErrors.push(`${res.status()} ${url}`);
     }
   });
 
@@ -106,10 +110,12 @@ export function attachErrorGate(page: Page): ErrorGate {
     async allowErrors<T>(
       patterns: RegExp[],
       fn: () => Promise<T>,
-      options?: { allow5xx?: boolean },
+      options?: { allow5xxUrl?: RegExp },
     ): Promise<T> {
       allowedConsolePatterns.push(...patterns);
-      if (options?.allow5xx) allow5xxCount++;
+      if (options?.allow5xxUrl) {
+        allowed5xxUrlPatterns.push(options.allow5xxUrl);
+      }
       try {
         return await fn();
       } finally {
@@ -117,7 +123,10 @@ export function attachErrorGate(page: Page): ErrorGate {
           const idx = allowedConsolePatterns.indexOf(pattern);
           if (idx !== -1) allowedConsolePatterns.splice(idx, 1);
         }
-        if (options?.allow5xx) allow5xxCount--;
+        if (options?.allow5xxUrl) {
+          const idx = allowed5xxUrlPatterns.indexOf(options.allow5xxUrl);
+          if (idx !== -1) allowed5xxUrlPatterns.splice(idx, 1);
+        }
       }
     },
     reset() {
