@@ -40,7 +40,10 @@
       <div
         class="flex flex-wrap items-center justify-between gap-3 pl-[52px] sm:justify-end sm:pl-0"
       >
-        <div class="flex items-center gap-4">
+        <div
+          v-if="client.transferTx || client.transferRx"
+          class="flex items-center gap-4"
+        >
           <ClientCardTransfer :client="client" />
         </div>
 

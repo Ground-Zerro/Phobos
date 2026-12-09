@@ -1,7 +1,7 @@
 <template>
-  <SelectRoot v-model="langProxy" :default-value="locale">
+  <SelectRoot v-model="selectedLocale">
     <SelectTrigger
-      class="hr-pill-btn h-[38px] gap-1.5 px-3 text-xs"
+      class="hr-pill-btn h-[38px] gap-1.5 px-2.5 text-xs sm:px-3"
       :aria-label="$t('layout.selectLanguage')"
     >
       <IconsLanguage class="size-4 text-ink-3" />
@@ -35,10 +35,11 @@
 <script setup lang="ts">
 const { locales, locale, setLocale } = useI18n();
 
-const langProxy = ref(locale);
-
-watchEffect(() => {
-  setLocale(langProxy.value);
+const selectedLocale = computed({
+  get: () => locale.value,
+  set: (code) => {
+    setLocale(code);
+  },
 });
 
 const langs = computed(() =>

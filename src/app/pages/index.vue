@@ -235,22 +235,31 @@ const stats = computed(() => {
   };
 });
 
-clientsStore.refresh();
+function handleBeforeUnload() {
+  clientsStore.cancelPending();
+}
 
 onMounted(() => {
+  window.addEventListener('beforeunload', handleBeforeUnload);
+  window.addEventListener('pagehide', handleBeforeUnload);
+  clientsStore.refresh().catch(console.error);
   intervalId.value = setInterval(() => {
     clientsStore
       .refresh({
         updateCharts: globalStore.uiShowCharts,
+        fromPolling: true,
       })
       .catch(console.error);
   }, 1000);
 });
 
 onUnmounted(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload);
+  window.removeEventListener('pagehide', handleBeforeUnload);
   if (intervalId.value !== null) {
     clearInterval(intervalId.value);
     intervalId.value = null;
   }
+  clientsStore.cancelPending();
 });
 </script>

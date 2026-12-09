@@ -117,7 +117,7 @@
 
   --control-h: 40px;
   --control-h-lg: 46px;
-  --sidebar-width: 92px;
+  --sidebar-width: 100px;
   --ease: 0.18s ease;
 }
 
@@ -485,7 +485,7 @@
     align-items: center;
     justify-content: center;
     gap: 5px;
-    width: 66px;
+    width: 82px;
     height: 60px;
     border: none;
     border-radius: var(--r-s);

@@ -18,6 +18,7 @@
           <img
             ref="img"
             :src="qrCode"
+            :alt="$t('client.showQR')"
             class="h-60 w-60 cursor-pointer object-contain sm:h-64 sm:w-64"
             :title="$t('copy.copyConfig')"
             @click="copyConfig"

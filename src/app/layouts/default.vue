@@ -2,11 +2,11 @@
   <div class="flex min-h-dvh flex-col bg-canvas text-ink-1">
     <template v-if="loggedIn">
       <header
-        class="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:px-7"
+        class="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-canvas/95 px-3 backdrop-blur sm:gap-3 sm:px-7"
       >
         <HeaderLogo />
 
-        <div class="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <HeaderChartToggle />
           <HeaderLangSelector />
           <HeaderThemeSwitch />
@@ -17,7 +17,7 @@
       <div class="flex min-h-0 flex-1 flex-col md:flex-row">
         <nav
           :aria-label="$t('layout.primaryNav')"
-          class="sticky top-16 z-20 flex shrink-0 flex-row items-center justify-around gap-1 border-b border-line bg-canvas/95 px-2 py-1.5 backdrop-blur md:static md:w-[92px] md:flex-col md:justify-start md:gap-1.5 md:border-b-0 md:border-r md:px-0 md:py-5"
+          class="sticky top-16 z-20 flex shrink-0 flex-row items-center justify-around gap-1 border-b border-line bg-canvas/95 px-2 py-1.5 backdrop-blur md:static md:w-[100px] md:flex-col md:justify-start md:gap-1.5 md:border-b-0 md:border-r md:px-0 md:py-5"
         >
           <NuxtLink
             to="/"
@@ -27,7 +27,7 @@
           >
             <IconsUsers class="size-[21px] shrink-0" />
             <span
-              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[78px]"
+              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[82px]"
             >
               {{ $t('pages.clients') }}
             </span>
@@ -42,7 +42,7 @@
           >
             <IconsSettings class="size-[21px] shrink-0" />
             <span
-              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[78px]"
+              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[82px]"
             >
               {{ $t('pages.admin.panel') }}
             </span>
@@ -56,7 +56,7 @@
           >
             <IconsUserCircle class="size-[21px] shrink-0" />
             <span
-              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[78px]"
+              class="w-full truncate text-center text-[10.5px] font-semibold md:max-w-[82px]"
             >
               {{ $t('pages.me') }}
             </span>

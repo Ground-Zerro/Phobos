@@ -79,24 +79,19 @@ function advance(
 
 export const useClientsStore = defineStore('Clients', () => {
   const globalStore = useGlobalStore();
+  const requestFetch = useRequestFetch();
   const clients = ref<null | LocalClient[]>(null);
   const summaryClients = ref<null | LocalClient[]>(null);
   const isSearching = ref(false);
   const runtimes = new Map<number, ClientRuntime>();
   const avatars = new Map<string, string | undefined>();
 
-  const searchParams = ref({
-    filter: undefined as string | undefined,
-  });
+  const filterQuery = ref<string | undefined>(undefined);
+  const hasActiveFilter = computed(() => Boolean(filterQuery.value));
 
-  const hasActiveFilter = computed(() =>
-    Boolean(searchParams.value.filter?.trim())
-  );
-
-  const { data: fetchedClients, refresh: refetch } = useFetch('/api/client', {
-    method: 'get',
-    params: searchParams,
-  });
+  let activeController: AbortController | null = null;
+  let requestSeq = 0;
+  let inFlight = false;
 
   function avatarFor(name: string) {
     if (!avatars.has(name)) {
@@ -141,58 +136,106 @@ export const useClientsStore = defineStore('Clients', () => {
     };
   }
 
-  async function refresh({ updateCharts = false } = {}) {
-    const activeFilter = searchParams.value.filter?.trim();
+  function isAbortError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') {
+      return false;
+    }
+    const err = error as { name?: string; cause?: { name?: string } };
+    return err.name === 'AbortError' || err.cause?.name === 'AbortError';
+  }
 
-    if (activeFilter) {
-      const [, allFetched] = await Promise.all([
-        refetch(),
-        $fetch<WGClientReturn[]>('/api/client', { method: 'get' }).catch(
-          () => null
-        ),
-      ]);
+  async function refresh({
+    updateCharts = false,
+    fromPolling = false,
+    skipSummary = false,
+  } = {}) {
+    // Drop overlapping background ticks instead of canceling active requests
+    if (fromPolling && inFlight) {
+      return;
+    }
 
-      const fetched = fetchedClients.value;
-      if (allFetched) {
-        const present = new Set<number>();
-        const allLocal = allFetched.map((client) => {
-          present.add(client.id);
-          return toLocalClient(client, updateCharts, true);
-        });
-        prune(present);
-        summaryClients.value = allLocal;
-      }
+    activeController?.abort();
+    const controller = new AbortController();
+    activeController = controller;
+    const seq = ++requestSeq;
+    inFlight = true;
 
-      if (!fetched) {
-        clients.value = null;
-      } else {
-        const transformed = fetched.map((client) =>
-          toLocalClient(client, updateCharts, !allFetched)
+    const activeFilter = filterQuery.value;
+
+    try {
+      if (activeFilter) {
+        const shouldFetchSummary =
+          !skipSummary || summaryClients.value === null;
+        const [filteredFetched, allFetched] = await Promise.all([
+          requestFetch<WGClientReturn[]>('/api/client', {
+            method: 'get',
+            params: { filter: activeFilter },
+            signal: controller.signal,
+          }),
+          shouldFetchSummary
+            ? requestFetch<WGClientReturn[]>('/api/client', {
+                method: 'get',
+                signal: controller.signal,
+              }).catch((err) => {
+                if (isAbortError(err)) throw err;
+                return null;
+              })
+            : Promise.resolve(null),
+        ]);
+
+        if (seq !== requestSeq) {
+          return;
+        }
+
+        if (allFetched) {
+          const present = new Set<number>();
+          const allLocal = allFetched.map((client) => {
+            present.add(client.id);
+            return toLocalClient(client, updateCharts, true);
+          });
+          prune(present);
+          summaryClients.value = allLocal;
+        }
+
+        const shouldAdvanceFiltered = !allFetched && !skipSummary;
+        const transformed = filteredFetched.map((client) =>
+          toLocalClient(client, updateCharts, shouldAdvanceFiltered)
         );
         clients.value = sorted(transformed);
+        return;
       }
-      isSearching.value = false;
-      return;
+
+      const fetched = await requestFetch<WGClientReturn[]>('/api/client', {
+        method: 'get',
+        signal: controller.signal,
+      });
+
+      if (seq !== requestSeq) {
+        return;
+      }
+
+      const present = new Set<number>();
+      const transformed = fetched.map((client) => {
+        present.add(client.id);
+        return toLocalClient(client, updateCharts, true);
+      });
+
+      prune(present);
+      summaryClients.value = transformed;
+      clients.value = sorted(transformed);
+    } catch (error) {
+      if (!controller.signal.aborted && !isAbortError(error)) {
+        throw error;
+      }
+    } finally {
+      if (seq === requestSeq) {
+        inFlight = false;
+        isSearching.value = false;
+        if (activeController === controller) {
+          activeController = null;
+        }
+      }
     }
-
-    await refetch();
-    const fetched = fetchedClients.value;
-    if (!fetched) {
-      clients.value = null;
-      isSearching.value = false;
-      return;
-    }
-
-    const present = new Set<number>();
-    const transformed = fetched.map((client) => {
-      present.add(client.id);
-      return toLocalClient(client, updateCharts, true);
-    });
-
-    prune(present);
-    summaryClients.value = transformed;
-    clients.value = sorted(transformed);
-    isSearching.value = false;
   }
 
   function resort() {
@@ -202,9 +245,23 @@ export const useClientsStore = defineStore('Clients', () => {
   }
 
   function setSearchQuery(filter: string) {
+    const normalized = filter.trim() || undefined;
+    if (normalized === filterQuery.value) {
+      return;
+    }
+    filterQuery.value = normalized;
     isSearching.value = true;
-    searchParams.value.filter = filter.trim() || undefined;
-    refresh({ updateCharts: globalStore.uiShowCharts }).catch(console.error);
+    refresh({
+      updateCharts: globalStore.uiShowCharts,
+      skipSummary: Boolean(normalized),
+    }).catch(console.error);
+  }
+
+  function cancelPending() {
+    requestSeq++;
+    activeController?.abort();
+    activeController = null;
+    inFlight = false;
   }
 
   return {
@@ -215,5 +272,6 @@ export const useClientsStore = defineStore('Clients', () => {
     refresh,
     resort,
     setSearchQuery,
+    cancelPending,
   };
 });
