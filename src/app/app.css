@@ -116,8 +116,6 @@
     'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --control-h: 40px;
-  --control-h-lg: 46px;
-  --sidebar-width: 100px;
 
   /* Centralized motion tokens (120-220ms macOS / HydraRoute Neo scale) */
   --motion-fast: 120ms;
@@ -239,10 +237,6 @@
     border-color: var(--border-strong);
   }
 
-  .hr-panel-danger {
-    border-color: var(--danger-line);
-  }
-
   .hr-subcard {
     background-color: var(--bg-2);
     border: 1px solid var(--border);
@@ -289,11 +283,6 @@
     color: var(--warn-ink);
   }
 
-  .hr-pill-bad {
-    background-color: var(--danger-soft);
-    color: var(--danger-ink);
-  }
-
   .hr-status-dot {
     display: inline-block;
     width: 7px;
@@ -316,10 +305,6 @@
     background-color: var(--danger);
   }
 
-  .hr-status-dot-accent {
-    background-color: var(--accent);
-  }
-
   .hr-icon-btn {
     position: relative;
     display: inline-flex;
@@ -337,7 +322,7 @@
       color var(--ease),
       border-color var(--ease),
       background-color var(--ease),
-      transform var(--motion-fast) var(--ease-out);
+      scale var(--motion-fast) var(--ease-out);
   }
 
   .hr-icon-btn:hover {
@@ -347,7 +332,7 @@
   }
 
   .hr-icon-btn:active:not(:disabled) {
-    transform: scale(0.95);
+    scale: 0.95;
   }
 
   .hr-icon-btn-active {
@@ -373,7 +358,7 @@
       color var(--ease),
       background-color var(--ease),
       border-color var(--ease),
-      transform var(--motion-fast) var(--ease-out);
+      scale var(--motion-fast) var(--ease-out);
   }
 
   .hr-icon-action:hover {
@@ -383,13 +368,7 @@
   }
 
   .hr-icon-action:active:not(:disabled) {
-    transform: scale(0.94);
-  }
-
-  .hr-icon-action-accent {
-    background-color: var(--accent-soft);
-    color: var(--accent-ink);
-    border-color: var(--accent-line);
+    scale: 0.94;
   }
 
   .hr-icon-action-ok {
@@ -423,7 +402,7 @@
       color var(--ease),
       border-color var(--ease),
       background-color var(--ease),
-      transform var(--motion-fast) var(--ease-out);
+      scale var(--motion-fast) var(--ease-out);
   }
 
   .hr-pill-btn:hover {
@@ -433,7 +412,7 @@
   }
 
   .hr-pill-btn:active:not(:disabled) {
-    transform: scale(0.98);
+    scale: 0.98;
   }
 
   .hr-seg {
@@ -466,7 +445,7 @@
       color var(--ease),
       background-color var(--ease),
       box-shadow var(--ease),
-      transform var(--motion-fast) var(--ease-out);
+      scale var(--motion-fast) var(--ease-out);
   }
 
   .hr-seg-option:hover {
@@ -474,7 +453,7 @@
   }
 
   .hr-seg-option:active {
-    transform: scale(0.98);
+    scale: 0.98;
   }
 
   .hr-seg-option-active {
@@ -536,7 +515,7 @@
     transition:
       color var(--ease),
       background-color var(--ease),
-      transform var(--motion-fast) var(--ease-out);
+      scale var(--motion-fast) var(--ease-out);
   }
 
   .hr-nav-item:hover {
@@ -545,7 +524,7 @@
   }
 
   .hr-nav-item:active {
-    transform: scale(0.97);
+    scale: 0.97;
   }
 
   .hr-nav-item-active {
@@ -648,6 +627,17 @@
   }
 }
 
+@keyframes hr-toast-swipe-out {
+  from {
+    opacity: 1;
+    transform: translateX(var(--radix-toast-swipe-end-x, 0px));
+  }
+  to {
+    opacity: 0;
+    transform: translateX(calc(100% + 24px));
+  }
+}
+
 .hr-overlay[data-state='open'] {
   animation: hr-fade-in var(--motion-base) var(--ease-out);
 }
@@ -674,7 +664,9 @@
   );
 }
 
-.hr-popover[data-state='open'] {
+.hr-popover[data-state='open'],
+.hr-popover[data-state='delayed-open'],
+.hr-popover[data-state='instant-open'] {
   animation: hr-popover-in 150ms var(--ease-out);
 }
 
@@ -686,9 +678,12 @@
   animation: hr-toast-in var(--motion-slow) var(--ease-out);
 }
 
-.hr-toast[data-state='closed'],
-.hr-toast[data-swipe='end'] {
+.hr-toast[data-state='closed'] {
   animation: hr-toast-out 150ms var(--ease-standard) forwards;
+}
+
+.hr-toast[data-swipe='end'] {
+  animation: hr-toast-swipe-out 150ms var(--ease-out) forwards;
 }
 
 .hr-toast[data-swipe='cancel'] {
@@ -737,46 +732,24 @@
   opacity: 0;
 }
 
-/* Micro fade-scale & icon swap transitions */
-.hr-fade-scale-enter-active,
-.hr-fade-scale-leave-active {
+/* Scoped theme crossfade restricted to primary shell surfaces */
+html.hr-theme-transition body,
+html.hr-theme-transition .hr-theme-surface,
+html.hr-theme-transition .hr-panel,
+html.hr-theme-transition .hr-subcard {
   transition:
-    opacity var(--motion-fast) var(--ease-out),
-    transform var(--motion-fast) var(--ease-out);
+    background-color var(--motion-slow) var(--ease-standard),
+    border-color var(--motion-slow) var(--ease-standard),
+    color var(--motion-slow) var(--ease-standard);
 }
 
-.hr-fade-scale-enter-from,
-.hr-fade-scale-leave-to {
-  opacity: 0;
-  transform: scale(0.85);
-}
-
-.hr-icon-swap-enter-active,
-.hr-icon-swap-leave-active {
-  transition:
-    opacity var(--motion-fast) var(--ease-out),
-    transform var(--motion-fast) var(--ease-out);
-}
-
-.hr-icon-swap-enter-from {
-  opacity: 0;
-  transform: scale(0.75) rotate(-18deg);
-}
-
-.hr-icon-swap-leave-to {
-  opacity: 0;
-  transform: scale(0.75) rotate(18deg);
-}
-
-/* Scoped theme crossfade applied only during explicit user theme switch */
-html.hr-theme-transition,
-html.hr-theme-transition *,
-html.hr-theme-transition *::before,
-html.hr-theme-transition *::after {
-  transition-property:
-    background-color, border-color, color, fill, stroke, box-shadow !important;
-  transition-duration: var(--motion-slow) !important;
-  transition-timing-function: var(--ease-standard) !important;
+/* Suppress per-row hover transitions on client lists during theme switches */
+html.hr-theme-transition .hr-client-list > div,
+html.hr-theme-transition .hr-client-list a,
+html.hr-theme-transition .hr-client-list button,
+html.hr-theme-transition .hr-client-list .hr-icon-action,
+html.hr-theme-transition .hr-client-list .hr-status-dot {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -790,10 +763,6 @@ html.hr-theme-transition *::after {
 
   .hr-expand-enter-active,
   .hr-expand-leave-active,
-  .hr-fade-scale-enter-active,
-  .hr-fade-scale-leave-active,
-  .hr-icon-swap-enter-active,
-  .hr-icon-swap-leave-active,
   .hr-toast[data-swipe='cancel'] {
     transition: none !important;
   }
@@ -803,13 +772,13 @@ html.hr-theme-transition *::after {
   .hr-pill-btn:active:not(:disabled),
   .hr-seg-option:active,
   .hr-nav-item:active {
-    transform: none !important;
+    scale: none !important;
   }
 
-  html.hr-theme-transition,
-  html.hr-theme-transition *,
-  html.hr-theme-transition *::before,
-  html.hr-theme-transition *::after {
+  html.hr-theme-transition body,
+  html.hr-theme-transition .hr-theme-surface,
+  html.hr-theme-transition .hr-panel,
+  html.hr-theme-transition .hr-subcard {
     transition: none !important;
   }
 }

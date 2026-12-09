@@ -1,6 +1,8 @@
 <template>
-  <div class="flex min-h-dvh flex-col bg-canvas text-ink-1">
-    <header class="flex items-center justify-end gap-2 px-4 py-4 sm:px-7">
+  <div class="hr-theme-surface flex min-h-dvh flex-col bg-canvas text-ink-1">
+    <header
+      class="hr-theme-surface flex items-center justify-end gap-2 px-4 py-4 sm:px-7"
+    >
       <HeaderLangSelector />
       <HeaderThemeSwitch />
     </header>

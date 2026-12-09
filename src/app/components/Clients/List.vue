@@ -1,5 +1,5 @@
 <template>
-  <div class="divide-y divide-line">
+  <div class="hr-client-list divide-y divide-line">
     <div
       v-for="client in clientsStore.clients"
       :key="client.id"

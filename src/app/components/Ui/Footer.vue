@@ -1,5 +1,7 @@
 <template>
-  <footer class="mt-auto border-t border-line bg-canvas px-4 py-4 sm:px-7">
+  <footer
+    class="hr-theme-surface mt-auto border-t border-line bg-canvas px-4 py-4 sm:px-7"
+  >
     <div
       class="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-3 text-xs text-ink-3 lg:flex-row"
     >
