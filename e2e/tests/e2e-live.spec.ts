@@ -515,32 +515,27 @@ test.describe.serial("Live production E2E flows", () => {
       await expect(page).toHaveURL(/\/login$/);
       await expect(page.locator("#login-username")).toBeVisible();
 
-      // Delay viewer's first /api/client request to verify admin data never flashes during loading
+      // Delay viewer's /api/client requests to verify admin data never flashes during loading
+      let holdClientFetches = true;
       let releaseFirstClientFetch!: () => void;
       const firstFetchGate = new Promise<void>((resolve) => {
         releaseFirstClientFetch = resolve;
       });
-      let finishFirstRoute!: () => void;
-      const firstRouteDone = new Promise<void>((resolve) => {
-        finishFirstRoute = resolve;
-      });
-      let interceptedFirst = false;
+      let interceptedCount = 0;
 
       const delayedClientHandler = async (
         route: Parameters<Parameters<typeof page.route>[1]>[0],
       ) => {
         const url = new URL(route.request().url());
-        if (url.pathname === "/api/client" && !interceptedFirst) {
-          interceptedFirst = true;
+        if (url.pathname === "/api/client" && holdClientFetches) {
+          interceptedCount++;
           await firstFetchGate;
-          try {
-            await route.continue();
-          } finally {
-            finishFirstRoute();
-          }
-          return;
         }
-        await route.continue();
+        try {
+          await route.continue();
+        } catch {
+          // ignore if request was aborted before release
+        }
       };
       await page.route("**/api/client**", delayedClientHandler);
 
@@ -552,12 +547,17 @@ test.describe.serial("Live production E2E flows", () => {
       await expect(page).toHaveURL(BASE_ROOT_RE, { timeout: 25_000 });
 
       // While viewer's first /api/client is still in flight, admin's client MUST NOT appear
-      await expect.poll(() => interceptedFirst, { timeout: 10_000 }).toBe(true);
+      await expect
+        .poll(() => interceptedCount, { timeout: 10_000 })
+        .toBeGreaterThanOrEqual(1);
       await expect(page.getByText("e2e-admin-private")).toHaveCount(0);
       await expect(page.getByText("Loading...")).toBeVisible();
 
+      holdClientFetches = false;
       releaseFirstClientFetch();
-      await firstRouteDone;
+      await expect(page.getByText(/there are no clients yet/i)).toBeVisible({
+        timeout: 15_000,
+      });
       await page.unroute("**/api/client**", delayedClientHandler);
 
       // After viewer's fetch finishes, admin's client still must not appear
