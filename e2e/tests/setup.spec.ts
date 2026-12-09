@@ -5,6 +5,8 @@ import {
   SETUP_BASE_URL,
   assertNoHorizontalOverflow,
   attachErrorGate,
+  escapeRegex,
+  loginAs,
 } from "./helpers";
 
 test.describe("Setup wizard E2E", () => {
@@ -17,7 +19,7 @@ test.describe("Setup wizard E2E", () => {
     const errors = attachErrorGate(page);
 
     // Fresh uninitialized instance redirects / to /setup/1
-    await page.goto(`${SETUP_BASE_URL}/`, { waitUntil: "networkidle" });
+    await page.goto(`${SETUP_BASE_URL}/`, { waitUntil: "load" });
     await expect(page).toHaveURL(/\/setup\/1$/);
     await assertNoHorizontalOverflow(page);
 
@@ -49,16 +51,16 @@ test.describe("Setup wizard E2E", () => {
     const tlsModeButtons = page.locator('main button[type="button"]');
     expect(await tlsModeButtons.count()).toBeGreaterThanOrEqual(4);
 
-    // Select the "skip" option (last mode card)
+    // Select the "skip" option (4th mode card)
     await tlsModeButtons.nth(3).click();
     await page.getByRole("button", { name: /continue/i }).click();
 
     // Redirects to /login and accepts the newly created admin account
     await expect(page).toHaveURL(/\/login$/);
-    await page.locator("#login-username").fill(ADMIN_USERNAME);
-    await page.locator("#login-password").fill(ADMIN_PASSWORD);
-    await page.locator('button[type="submit"]').click();
-    await expect(page).toHaveURL(new RegExp(`${SETUP_BASE_URL}/?$`));
+    await loginAs(page, ADMIN_USERNAME, ADMIN_PASSWORD, SETUP_BASE_URL);
+    await expect(page).toHaveURL(
+      new RegExp(`^${escapeRegex(SETUP_BASE_URL)}/?$`),
+    );
     await expect(page.locator("main")).toBeVisible();
 
     errors.assertClean();

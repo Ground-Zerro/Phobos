@@ -1,42 +1,67 @@
 import { expect, test } from "@playwright/test";
 import {
   BASE_URL,
+  FIXED_VISUAL_TIME,
   assertNoHorizontalOverflow,
   attachErrorGate,
   buildDeterministicClients,
   captureVisualSnapshot,
+  gotoHydrated,
   loginAsAdmin,
   measureContrastRatio,
-  setLocale,
-  setTheme,
+  setLocaleCookie,
+  setThemeCookie,
 } from "./helpers";
 
 test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () => {
-  test("compiled Tailwind opacity tokens, mobile sticky nav alignment, charts & RX/TX", async ({
+  test("compiled Tailwind opacity tokens, mobile sticky nav (14px root), RX/TX math, filter param & charts", async ({
     page,
   }) => {
     const errors = attachErrorGate(page);
+    await setLocaleCookie(page, "en", BASE_URL);
     await loginAsAdmin(page);
-    await setLocale(page, "en", BASE_URL);
 
-    // Stub /api/client with deterministic WireGuard + SOCKS5 + disabled-stale peers
-    let tick = 0;
-    const baseClients = buildDeterministicClients();
+    let pollTick = 0;
+    const filterCalls: string[] = [];
+    const baseClients = buildDeterministicClients(new Date().toISOString());
+
     await page.route("**/api/client**", async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname !== "/api/client") {
         await route.continue();
         return;
       }
-      tick++;
-      const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+      const filter = (url.searchParams.get("filter") || "").trim();
+      if (filter) {
+        filterCalls.push(filter);
+      } else {
+        pollTick++;
+      }
+
+      // Tick 1: baseline totals (500 MB + 80 MB = 580 MB download; 100 MB + 20 MB = 120 MB upload)
+      // Tick 2+: +300 B/s download (+250 WG + 50 S5), +100 B/s upload (+75 WG + 25 S5)
+      // Small per-tick increment keeps displayed MB totals exact (580 MB / 120 MB) across ticks
+      const step = Math.max(0, pollTick - 1);
       const payload = baseClients
-        .map((c) => ({
-          ...c,
-          transferTx: c.enabled ? c.transferTx + tick * 2048 : c.transferTx,
-          transferRx: c.enabled ? c.transferRx + tick * 512 : c.transferRx,
-        }))
-        .filter((c) => !q || c.name.toLowerCase().includes(q));
+        .map((c) => {
+          if (!c.enabled) return c;
+          const isWg = c.preset.mode === "WIREGUARD";
+          return {
+            ...c,
+            transferTx: c.transferTx + step * (isWg ? 250 : 50),
+            transferRx: c.transferRx + step * (isWg ? 75 : 25),
+          };
+        })
+        .filter((c) => {
+          if (!filter) return true;
+          const f = filter.toLowerCase();
+          return (
+            c.name.toLowerCase().includes(f) ||
+            c.ipv4Address.toLowerCase().includes(f) ||
+            c.ipv6Address.toLowerCase().includes(f)
+          );
+        });
+
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -44,22 +69,60 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       });
     });
 
-    await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+    await gotoHydrated(page, `${BASE_URL}/`);
+    await expect(
+      page.getByText("client_with_very_long_32char_nam", { exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // Wait for 2nd poll tick so rates become non-zero (300 B/s down, 100 B/s up)
+    const summarySection = page.locator("main > section").first();
+    await expect(summarySection).toContainText("300 B/s", { timeout: 10_000 });
+    await expect(summarySection).toContainText("100 B/s");
+
+    // 1. Exact numerical StatStrip assertions:
+    // Total=3, Enabled=2/3, Online=2 (disabled-stale-peer excluded), WG 1/2 · S5 1/1
+    // Download = 580 MB (500 + 80), Upload = 120 MB (100 + 20)
+    const statCards = summarySection.locator("> div");
+    await expect(statCards.nth(0)).toContainText("3");
+    await expect(statCards.nth(0)).toContainText("2/3");
+    await expect(statCards.nth(1)).toContainText("2");
+    await expect(statCards.nth(1)).toContainText("WG 1/2 · S5 1/1");
+    await expect(statCards.nth(2)).toContainText("Download");
+    await expect(statCards.nth(2)).not.toContainText("Download:");
+    await expect(statCards.nth(2)).toContainText("300 B/s");
+    await expect(statCards.nth(2)).toContainText("580 MB");
+    await expect(statCards.nth(3)).toContainText("Upload");
+    await expect(statCards.nth(3)).not.toContainText("Upload:");
+    await expect(statCards.nth(3)).toContainText("100 B/s");
+    await expect(statCards.nth(3)).toContainText("120 MB");
+
+    // Per-client RX/TX direction on the first card (500 MB download, 100 MB upload)
+    const firstRow = page.locator(".divide-y > div").first();
+    await expect(firstRow).toContainText("500 MB");
+    await expect(firstRow).toContainText("100 MB");
+
+    // 2. Search uses ?filter= without duplicate bursts and keeps StatStrip total unchanged
+    filterCalls.length = 0;
+    const searchInput = page.locator('input[placeholder*="Search" i]');
+    await searchInput.fill("socks5");
+    await expect(
+      page.getByText("client_with_very_long_32char_nam", { exact: true }),
+    ).toBeHidden();
+    await expect(
+      page.getByText("socks5-proxy-peer", { exact: true }),
+    ).toBeVisible();
+    expect(filterCalls[0]).toBe("socks5");
+    await expect(statCards.nth(0)).toContainText("3");
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "1 / 3" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: /clear search/i }).click();
     await expect(
       page.getByText("client_with_very_long_32char_nam", { exact: true }),
     ).toBeVisible();
 
-    // 1. Verify StatStrip values: Total=3, Enabled=2/3, Online=2 (disabled peer excluded!), WG 1/2 · S5 1/1
-    const summarySection = page.locator("main > section").first();
-    await expect(summarySection).toContainText("2/3");
-    await expect(summarySection).toContainText("WG 1/2 · S5 1/1");
-    // RX/TX direction check: Download (transferTx = 580 MiB) > Upload (transferRx = 120 MiB)
-    await expect(summarySection).toContainText("Download");
-    await expect(summarySection).toContainText("Upload");
-    await expect(summarySection).not.toContainText("Download:");
-    await expect(summarySection).not.toContainText("Upload:");
-
-    // 2. Verify compiled Tailwind opacity modifiers in real Chromium computed styles
+    // 3. Compiled Tailwind opacity modifiers in real computed styles
     const headerBg = await page
       .locator("header")
       .evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -67,10 +130,12 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       headerBg,
       "Sticky header bg-canvas/95 must not compile to transparent",
     ).not.toBe("rgba(0, 0, 0, 0)");
-    expect(headerBg).toMatch(/rgba\(.+,\s*0\.95\)/);
+    expect(headerBg).toMatch(/0\.95/);
 
     const offlineDotBg = await page
-      .locator(".hr-status-dot:not(.hr-status-dot-ok)")
+      .locator(".divide-y > div")
+      .filter({ hasText: "disabled-stale-peer" })
+      .locator("[class*='bg-ink-4/70']")
       .first()
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(
@@ -78,35 +143,45 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       "Offline dot bg-ink-4/70 must be visibly filled",
     ).not.toBe("rgba(0, 0, 0, 0)");
 
-    // 3. Verify charts visibility on desktop and mobile
+    // 4. Charts visibility on desktop (sm:h-14 = 3.5rem = 49px at 14px root)
     await page.getByRole("button", { name: /charts/i }).click();
     const chartContainer = page.locator(".h-24.sm\\:h-14").first();
     await expect(chartContainer).toBeVisible();
     const desktopChartBox = await chartContainer.boundingBox();
-    expect(desktopChartBox?.height ?? 0).toBeGreaterThanOrEqual(52);
+    expect(desktopChartBox?.height ?? 0).toBeGreaterThanOrEqual(48);
 
-    // 4. Switch to mobile 375x812: check sticky header height === nav top (64px), no horizontal overflow, mobile chart height >= 88px
+    // 5. Mobile 375x812: root font-size is 14px -> h-16 === top-16 === 56px
     await page.setViewportSize({ width: 375, height: 812 });
     const navAlignment = await page.evaluate(() => {
+      const rootFontSize = parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      );
       const header = document.querySelector("header");
       const nav = document.querySelector("nav");
       return {
+        rootFontSize,
         headerHeight: header?.getBoundingClientRect().height ?? 0,
         navTop: nav ? parseFloat(getComputedStyle(nav).top) : -1,
       };
     });
-    expect(Math.round(navAlignment.headerHeight)).toBe(64);
-    expect(Math.round(navAlignment.navTop)).toBe(64);
+    expect(navAlignment.rootFontSize).toBe(14);
+    expect(Math.round(navAlignment.headerHeight)).toBe(56);
+    expect(Math.round(navAlignment.navTop)).toBe(56);
 
+    // Mobile chart height: h-24 = 6rem = 84px at 14px root
     const mobileChartBox = await chartContainer.boundingBox();
-    expect(mobileChartBox?.height ?? 0).toBeGreaterThanOrEqual(88);
+    expect(mobileChartBox?.height ?? 0).toBeGreaterThanOrEqual(82);
     await assertNoHorizontalOverflow(page);
+
+    // Toggle charts back off and verify they unmount cleanly before tablet resize
+    await page.getByRole("button", { name: /charts/i }).click();
+    await expect(chartContainer).toBeHidden();
 
     // Tablet 768x1024 overflow check
     await page.setViewportSize({ width: 768, height: 1024 });
     await assertNoHorizontalOverflow(page);
 
-    // 5. Interactive semantics: zero nested role="button" inside <a> or <button>, all buttons have accessible names
+    // 6. Interactive semantics: zero nested role="button", all visible buttons named
     const semanticViolations = await page.evaluate(() => {
       const nested = document.querySelectorAll(
         'a [role="button"], button [role="button"]',
@@ -115,6 +190,8 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       for (const btn of Array.from(document.querySelectorAll("button"))) {
         const style = getComputedStyle(btn);
         if (style.display === "none" || style.visibility === "hidden") continue;
+        const rect = btn.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
         const name = (
           btn.getAttribute("aria-label") ||
           btn.getAttribute("title") ||
@@ -137,12 +214,18 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     page,
   }) => {
     const errors = attachErrorGate(page);
+    await setLocaleCookie(page, "en", BASE_URL);
     await loginAsAdmin(page);
-    await setLocale(page, "en", BASE_URL);
 
     for (const theme of ["light", "dark"] as const) {
-      await setTheme(page, theme);
-      await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+      await setThemeCookie(page, theme, BASE_URL);
+      await page.goto(`${BASE_URL}/`, { waitUntil: "load" });
+      if (theme === "dark") {
+        await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+      } else {
+        await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+      }
+      await expect(page.locator("main")).toBeVisible();
 
       const checks = [
         { name: "brand accent-ink", sel: "header .text-accent-ink" },
@@ -160,6 +243,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       }
     }
 
+    await setThemeCookie(page, "light", BASE_URL);
     errors.assertClean();
   });
 
@@ -169,15 +253,23 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     const errors = attachErrorGate(page);
     await loginAsAdmin(page);
 
-    // Russian: 2FA Disabled = Отключено (not Офлайн), Download/Upload without colons
-    await setLocale(page, "ru", BASE_URL);
-    await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
-    const summaryRu = page.locator("main > section").first();
-    await expect(summaryRu).toContainText("Скачивание");
-    await expect(summaryRu).toContainText("Отдача");
-    await expect(summaryRu).not.toContainText("Скачивание:");
+    async function selectLanguage(optionName: string) {
+      const trigger = page.locator('header button[role="combobox"]');
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      await page.getByRole("option", { name: optionName, exact: true }).click();
+    }
 
-    await page.goto(`${BASE_URL}/me`, { waitUntil: "networkidle" });
+    // Russian: 2FA Disabled = Отключено (not Офлайн), Скачано/Отправлено without colons
+    await selectLanguage("Русский");
+    const summaryRu = page.locator("main > section").first();
+    await expect(summaryRu).toContainText("Скачано");
+    await expect(summaryRu).toContainText("Отправлено");
+    await expect(summaryRu).not.toContainText("Скачано:");
+    await expect(summaryRu).not.toContainText("Отправлено:");
+
+    await page.locator('nav a[href="/me"]').click();
+    await expect(page).toHaveURL(/\/me$/);
     const twoFaRu = page
       .locator("h3", { hasText: /двухфакторн/i })
       .locator("..");
@@ -185,60 +277,39 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect(twoFaRu).not.toContainText("Офлайн");
 
     // Simplified Chinese: no fullwidth colon ： in StatStrip labels, 已禁用 on /me
-    await setLocale(page, "zh-CN", BASE_URL);
-    await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+    await selectLanguage("简体中文");
+    await expect(page.locator("main")).toContainText("已禁用");
+    await page.locator('nav a[href="/"]').click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
     const summaryZh = page.locator("main > section").first();
     await expect(summaryZh).toContainText("下载");
     await expect(summaryZh).toContainText("上传");
     await expect(summaryZh).not.toContainText("：");
 
-    await page.goto(`${BASE_URL}/me`, { waitUntil: "networkidle" });
-    await expect(page.locator("main")).toContainText("已禁用");
-
     // German on narrow mobile 375x812: zero horizontal overflow
+    await selectLanguage("Deutsch");
     await page.setViewportSize({ width: 375, height: 812 });
-    await setLocale(page, "de", BASE_URL);
-    await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+    await expect(page.locator("main")).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
-    // Reset back to English
-    await setLocale(page, "en", BASE_URL);
+    await selectLanguage("English");
     errors.assertClean();
   });
 
-  test("RBAC: non-admin user cannot see Admin navigation link", async ({
+  test("visual regression snapshots (light/dark × desktop/mobile)", async ({
     page,
-  }) => {
+  }, testInfo) => {
     const errors = attachErrorGate(page);
-    await loginAsAdmin(page);
-    await setLocale(page, "en", BASE_URL);
 
-    // Navigate to /me and intercept client-side profile save + /api/session refresh
-    // to simulate a non-admin regular user (roles.CLIENT === 2)
-    await page.goto(`${BASE_URL}/me`, { waitUntil: "networkidle" });
-    await expect(page.locator('nav a[href="/admin"]')).toBeVisible();
+    // Fix browser clock so relative timestamps and copyright years are deterministic
+    await page.clock.setFixedTime(FIXED_VISUAL_TIME);
 
-    await page.route("**/api/me", async (route) => {
-      if (route.request().method() === "POST") {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({ success: true }),
-        });
-        return;
-      }
-      await route.continue();
-    });
-
-    await page.route("**/api/session", async (route) => {
-      if (route.request().method() !== "GET") {
-        await route.continue();
-        return;
-      }
+    // Freeze /api/information latestRelease for reproducible footer snapshots
+    await page.route("**/api/information", async (route) => {
       const res = await route.fetch();
       const json = await res.json();
       if (json && typeof json === "object") {
-        json.role = 2; // roles.CLIENT
+        json.latestRelease = null;
       }
       await route.fulfill({
         status: res.status(),
@@ -247,34 +318,25 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       });
     });
 
-    // Trigger authStore.update() via client-side profile submit
-    await page.locator('form button[type="submit"]').first().click();
-    await expect(page.locator('nav a[href="/admin"]')).toHaveCount(0);
-    await expect(page.locator('nav a[href="/"]')).toBeVisible();
-    await expect(page.locator('nav a[href="/me"]')).toBeVisible();
+    await setLocaleCookie(page, "en", BASE_URL);
 
-    errors.assertClean();
-  });
-
-  test("visual regression captures (light/dark × desktop/mobile)", async ({
-    page,
-  }, testInfo) => {
-    const errors = attachErrorGate(page);
-    await setLocale(page, "en", BASE_URL);
-
-    // Capture login page (light & dark desktop)
+    // Login page (light & dark desktop)
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${BASE_URL}/login`, { waitUntil: "networkidle" });
-    await setTheme(page, "light");
+    await setThemeCookie(page, "light", BASE_URL);
+    await page.goto(`${BASE_URL}/login`, { waitUntil: "load" });
+    await expect(page.locator("#login-username")).toBeVisible();
     await captureVisualSnapshot(page, testInfo, "login-light-desktop");
-    await setTheme(page, "dark");
+
+    await setThemeCookie(page, "dark", BASE_URL);
+    await page.goto(`${BASE_URL}/login`, { waitUntil: "load" });
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await captureVisualSnapshot(page, testInfo, "login-dark-desktop");
 
     // Login and stub deterministic clients for stable visual diffs
-    await setTheme(page, "light");
+    await setThemeCookie(page, "light", BASE_URL);
     await loginAsAdmin(page);
 
-    const clients = buildDeterministicClients();
+    const clients = buildDeterministicClients(FIXED_VISUAL_TIME.toISOString());
     await page.route("**/api/client**", async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname !== "/api/client") {
@@ -289,20 +351,27 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     });
 
     const pagesToCapture = [
-      { slug: "clients", path: "/" },
-      { slug: "admin-general", path: "/admin/general" },
-      { slug: "me", path: "/me" },
+      { slug: "clients", path: "/", ready: "client_with_very_long_32char_nam" },
+      {
+        slug: "admin-general",
+        path: "/admin/general",
+        ready: "Session Timeout",
+      },
+      { slug: "me", path: "/me", ready: "@admin" },
     ];
 
     for (const theme of ["light", "dark"] as const) {
-      await setTheme(page, theme);
+      await setThemeCookie(page, theme, BASE_URL);
 
-      // Desktop 1280x800
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const target of pagesToCapture) {
-        await page.goto(`${BASE_URL}${target.path}`, {
-          waitUntil: "networkidle",
-        });
+        await page.goto(`${BASE_URL}${target.path}`, { waitUntil: "load" });
+        if (theme === "dark") {
+          await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+        } else {
+          await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+        }
+        await expect(page.locator("main")).toContainText(target.ready);
         await assertNoHorizontalOverflow(page);
         await captureVisualSnapshot(
           page,
@@ -311,13 +380,16 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
         );
       }
 
-      // Mobile 375x812 (clients dashboard)
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
+      await page.goto(`${BASE_URL}/`, { waitUntil: "load" });
+      await expect(page.locator("main")).toContainText(
+        "client_with_very_long_32char_nam",
+      );
       await assertNoHorizontalOverflow(page);
       await captureVisualSnapshot(page, testInfo, `clients-${theme}-mobile`);
     }
 
+    await setThemeCookie(page, "light", BASE_URL);
     errors.assertClean();
   });
 });

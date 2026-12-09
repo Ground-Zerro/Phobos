@@ -27,12 +27,15 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: lts/*
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+          package-manager-cache: false
 
       - name: Install Playwright test dependencies
         working-directory: e2e
         run: |
-          npm install --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
 
       - name: Typecheck E2E suite
         working-directory: e2e

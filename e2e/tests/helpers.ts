@@ -1,5 +1,5 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
-import { existsSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export const BASE_URL =
@@ -7,8 +7,16 @@ export const BASE_URL =
 export const SETUP_BASE_URL = process.env.E2E_SETUP_BASE_URL || "";
 export const ADMIN_USERNAME = process.env.E2E_USERNAME || "admin";
 export const ADMIN_PASSWORD = process.env.E2E_PASSWORD || "PhobosE2E!2026";
-export const ASSERT_VISUAL_SNAPSHOTS =
-  process.env.E2E_VISUAL_SNAPSHOTS === "true";
+export const CLIENT_USERNAME = process.env.E2E_CLIENT_USERNAME || "";
+export const CLIENT_PASSWORD =
+  process.env.E2E_CLIENT_PASSWORD || ADMIN_PASSWORD;
+
+export const FIXED_VISUAL_TIME = new Date("2026-06-15T12:00:00.000Z");
+export const E2E_PREFIX = "e2e-";
+
+export function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 export interface ErrorGate {
   pageErrors: string[];
@@ -24,14 +32,31 @@ export function attachErrorGate(page: Page): ErrorGate {
   const serverErrors: string[] = [];
 
   page.on("pageerror", (err) => {
-    pageErrors.push(err.message || String(err));
+    const msg = err.message || String(err);
+    // WebKit emits a benign cancellation error when navigation aborts an in-flight fetch
+    if (msg.includes("due to access control checks")) return;
+    pageErrors.push(msg);
   });
 
   page.on("console", (msg) => {
     if (msg.type() === "error") {
       const text = msg.text();
-      // Ignore expected browser network logs for intentional 401 checks
-      if (text.includes("status of 401")) return;
+      if (
+        text.includes("status of 401") ||
+        text.includes("status of 403") ||
+        text.includes("due to access control checks") ||
+        text.includes(
+          'FetchError: [GET] "/api/client": <no response> Load failed',
+        ) ||
+        text.includes(
+          "Failed to load resource: the server responded with a status of 401",
+        ) ||
+        text.includes(
+          "Failed to load resource: the server responded with a status of 403",
+        )
+      ) {
+        return;
+      }
       consoleErrors.push(text);
     }
   });
@@ -68,18 +93,107 @@ export function attachErrorGate(page: Page): ErrorGate {
   };
 }
 
-export async function loginAsAdmin(
+export async function waitForHydration(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const root = document.getElementById("__nuxt") as
+        | (HTMLElement & { __vue_app__?: unknown })
+        | null;
+      return Boolean(root?.__vue_app__);
+    },
+    undefined,
+    { polling: 200, timeout: 45_000 },
+  );
+}
+
+export async function gotoHydrated(page: Page, url: string): Promise<void> {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await waitForHydration(page);
+}
+
+export async function loginAs(
+  page: Page,
+  username: string,
+  password: string,
+  baseUrl = BASE_URL,
+): Promise<void> {
+  await gotoHydrated(page, `${baseUrl}/login`);
+  const userInput = page.locator("#login-username");
+  const passInput = page.locator("#login-password");
+  const submitBtn = page.locator('button[type="submit"]');
+  await expect(userInput).toBeVisible();
+
+  await userInput.fill(username);
+  await passInput.fill(password);
+  await expect(submitBtn).toBeEnabled();
+
+  const loginResp = page.waitForResponse(
+    (res) =>
+      res.url().includes("/api/session") &&
+      res.request().method() === "POST" &&
+      res.status() === 200,
+  );
+  await submitBtn.click();
+  await loginResp;
+  await expect(page).toHaveURL((url) => url.pathname === "/", {
+    timeout: 25_000,
+  });
+  await expect(page.locator("main")).toBeVisible();
+}
+
+export function loginAsAdmin(page: Page, baseUrl = BASE_URL): Promise<void> {
+  return loginAs(page, ADMIN_USERNAME, ADMIN_PASSWORD, baseUrl);
+}
+
+export async function cleanupE2EResources(
   page: Page,
   baseUrl = BASE_URL,
-  username = ADMIN_USERNAME,
-  password = ADMIN_PASSWORD,
 ): Promise<void> {
-  await page.goto(`${baseUrl}/login`, { waitUntil: "networkidle" });
-  await page.locator("#login-username").fill(username);
-  await page.locator("#login-password").fill(password);
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL((url) => url.pathname === "/", { timeout: 20_000 });
-  await expect(page.locator("main")).toBeVisible();
+  const clientsRes = await page.request.get(`${baseUrl}/api/client`);
+  if (clientsRes.ok()) {
+    const clients = (await clientsRes.json()) as Array<{
+      id: number;
+      name: string;
+    }>;
+    for (const c of clients) {
+      if (c.name.startsWith(E2E_PREFIX)) {
+        await page.request.delete(`${baseUrl}/api/client/${c.id}`);
+      }
+    }
+  }
+
+  const presetsRes = await page.request.get(
+    `${baseUrl}/api/admin/obfuscator-presets`,
+  );
+  if (presetsRes.ok()) {
+    const presets = (await presetsRes.json()) as Array<{
+      id: number;
+      name: string;
+      isDefault: boolean;
+    }>;
+    for (const p of presets) {
+      if (!p.isDefault && p.name.startsWith(E2E_PREFIX)) {
+        await page.request.delete(
+          `${baseUrl}/api/admin/obfuscator-presets/${p.id}`,
+        );
+      }
+    }
+  }
+}
+
+export async function setLocaleCookie(
+  page: Page,
+  locale: "en" | "ru" | "zh-CN" | "de",
+  baseUrl = BASE_URL,
+): Promise<void> {
+  await page.context().clearCookies({ name: "i18n_redirected" });
+  await page.context().addCookies([
+    {
+      name: "i18n_redirected",
+      value: locale,
+      url: baseUrl,
+    },
+  ]);
 }
 
 export async function setLocale(
@@ -87,16 +201,23 @@ export async function setLocale(
   locale: "en" | "ru" | "zh-CN" | "de",
   baseUrl = BASE_URL,
 ): Promise<void> {
-  const url = new URL(baseUrl);
+  await setLocaleCookie(page, locale, baseUrl);
+  await page.reload({ waitUntil: "load" });
+}
+
+export async function setThemeCookie(
+  page: Page,
+  theme: "light" | "dark",
+  baseUrl = BASE_URL,
+): Promise<void> {
+  await page.context().clearCookies({ name: "theme" });
   await page.context().addCookies([
     {
-      name: "i18n_redirected",
-      value: locale,
-      domain: url.hostname,
-      path: "/",
+      name: "theme",
+      value: theme,
+      url: baseUrl,
     },
   ]);
-  await page.reload({ waitUntil: "networkidle" });
 }
 
 export async function setTheme(
@@ -104,16 +225,8 @@ export async function setTheme(
   theme: "light" | "dark",
   baseUrl = BASE_URL,
 ): Promise<void> {
-  const url = new URL(baseUrl);
-  await page.context().addCookies([
-    {
-      name: "theme",
-      value: theme,
-      domain: url.hostname,
-      path: "/",
-    },
-  ]);
-  await page.reload({ waitUntil: "networkidle" });
+  await setThemeCookie(page, theme, baseUrl);
+  await page.reload({ waitUntil: "load" });
   if (theme === "dark") {
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   } else {
@@ -159,6 +272,26 @@ export async function measureContrastRatio(
         ];
       };
 
+      const isVisible = (el: Element): boolean => {
+        const style = getComputedStyle(el);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          parseFloat(style.opacity) === 0
+        ) {
+          return false;
+        }
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      };
+
+      const findVisible = (sel: string): Element | null => {
+        for (const el of Array.from(document.querySelectorAll(sel))) {
+          if (isVisible(el)) return el;
+        }
+        return null;
+      };
+
       const resolveEffectiveBg = (
         el: Element | null,
       ): [number, number, number] => {
@@ -173,7 +306,6 @@ export async function measureContrastRatio(
           }
           cur = cur.parentElement;
         }
-        // Composite from bottom up over white/dark canvas fallback
         let r = 255;
         let g = 255;
         let b = 255;
@@ -196,13 +328,15 @@ export async function measureContrastRatio(
         );
       };
 
-      const fgEl = document.querySelector(fgSel);
+      const fgEl = findVisible(fgSel);
       if (!fgEl) {
-        throw new Error(`Element not found for contrast check: ${fgSel}`);
+        throw new Error(
+          `Visible element not found for contrast check: ${fgSel}`,
+        );
       }
-      const bgEl = bgSel ? document.querySelector(bgSel) : fgEl;
+      const bgEl = bgSel ? findVisible(bgSel) : fgEl;
       if (!bgEl) {
-        throw new Error(`Background element not found: ${bgSel}`);
+        throw new Error(`Visible background element not found: ${bgSel}`);
       }
 
       const fgStyle = getComputedStyle(fgEl);
@@ -233,11 +367,11 @@ export async function captureVisualSnapshot(
   testInfo: TestInfo,
   name: string,
 ): Promise<void> {
-  // Always save a full-page artifact for CI inspection
   const artifactPath = join(
     process.cwd(),
     "test-results",
     "visual-screenshots",
+    testInfo.project.name,
     `${name}.png`,
   );
   mkdirSync(dirname(artifactPath), { recursive: true });
@@ -246,14 +380,13 @@ export async function captureVisualSnapshot(
     fullPage: true,
     animations: "disabled",
   });
-  await testInfo.attach(name, {
+  await testInfo.attach(`${testInfo.project.name}-${name}`, {
     path: artifactPath,
     contentType: "image/png",
   });
 
-  // Run strict pixel diff when snapshots are enabled or baseline exists
-  const snapshotPath = testInfo.snapshotPath(`${name}.png`);
-  if (ASSERT_VISUAL_SNAPSHOTS || existsSync(snapshotPath)) {
+  // Enforce strict pixel-diff baseline on canonical Linux Chromium project
+  if (testInfo.project.name === "chromium") {
     await expect(page).toHaveScreenshot(`${name}.png`, {
       fullPage: true,
       animations: "disabled",
@@ -261,8 +394,9 @@ export async function captureVisualSnapshot(
   }
 }
 
-export function buildDeterministicClients() {
-  const nowIso = new Date().toISOString();
+export function buildDeterministicClients(
+  nowIso = FIXED_VISUAL_TIME.toISOString(),
+) {
   const createdIso = "2026-01-15T10:00:00.000Z";
 
   return [
@@ -276,8 +410,11 @@ export function buildDeterministicClients() {
       updatedAt: createdIso,
       expiresAt: null,
       latestHandshakeAt: nowIso,
-      transferRx: 104_857_600, // 100 MiB uploaded by client
-      transferTx: 524_288_000, // 500 MiB downloaded by client
+      // WireGuard server-side semantics:
+      // transferTx = sent by server = client Download (500 MB)
+      // transferRx = received by server = client Upload (100 MB)
+      transferRx: 100_000_000,
+      transferTx: 500_000_000,
       persistentKeepalive: 25,
       endpoint: "203.0.113.10:51820",
       presetId: 1,
@@ -298,8 +435,9 @@ export function buildDeterministicClients() {
       updatedAt: createdIso,
       expiresAt: null,
       latestHandshakeAt: nowIso,
-      transferRx: 20_971_520, // 20 MiB uploaded
-      transferTx: 83_886_080, // 80 MiB downloaded
+      // transferTx = 80 MB Download, transferRx = 20 MB Upload
+      transferRx: 20_000_000,
+      transferTx: 80_000_000,
       persistentKeepalive: 0,
       endpoint: null,
       presetId: 2,

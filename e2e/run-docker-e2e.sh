@@ -15,6 +15,7 @@ APP_PORT="${PHOBOS_E2E_APP_PORT:-15184}"
 
 E2E_USERNAME="${E2E_USERNAME:-admin}"
 E2E_PASSWORD="${E2E_PASSWORD:-PhobosE2E!2026}"
+E2E_CLIENT_USERNAME="${E2E_CLIENT_USERNAME:-viewer}"
 
 TMP_DIR="$(mktemp -d)"
 
@@ -34,20 +35,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-wait_for_http() {
-  local name="$1"
-  local url="$2"
+wait_for_container_ready() {
+  local container="$1"
+  local port="$2"
   local retries="${3:-90}"
   local i=0
   while [ "$i" -lt "$retries" ]; do
-    if curl -fsSk --max-time 3 "${url}" >/dev/null 2>&1; then
-      echo "[e2e] ${name} is ready (${url})"
+    if docker exec "${container}" curl -fsSk --max-time 3 "http://127.0.0.1:51831/healthz" >/dev/null 2>&1 \
+      && curl -fsSk --max-time 3 "http://127.0.0.1:${port}/api/information" >/dev/null 2>&1; then
+      echo "[e2e] ${container} is ready (127.0.0.1:${port})"
       return 0
     fi
     i=$((i + 1))
     sleep 1
   done
-  echo "[e2e] Timed out waiting for ${name} at ${url}" >&2
+  echo "[e2e] Timed out waiting for ${container} on 127.0.0.1:${port}" >&2
   return 1
 }
 
@@ -66,6 +68,33 @@ wait_for_wg() {
   echo "[e2e] Timed out waiting for wg0 inside ${container}" >&2
   return 1
 }
+
+seed_client_role_user() {
+  local container="$1"
+  local admin_user="$2"
+  local client_user="$3"
+  echo "[e2e] Seeding non-admin user (${client_user}, role=2) for live server-side RBAC verification..."
+  docker exec -e ADMIN_USER="${admin_user}" -e CLIENT_USER="${client_user}" "${container}" node -e '
+    const { DatabaseSync } = require("node:sqlite");
+    const db = new DatabaseSync("/etc/wireguard/phobos.db");
+    const admin = db.prepare("SELECT password FROM users_table WHERE username = ? LIMIT 1").get(process.env.ADMIN_USER);
+    if (!admin) throw new Error("Admin user not found in sqlite");
+    const now = new Date().toISOString();
+    db.prepare(
+      "INSERT OR IGNORE INTO users_table (username, password, name, email, role, totp_verified, enabled, created_at, updated_at) VALUES (?, ?, ?, NULL, 2, 0, 1, ?, ?)"
+    ).run(process.env.CLIENT_USER, admin.password, "Client Viewer", now, now);
+    db.close();
+  '
+}
+
+# Ensure netfilter/wireguard kernel modules are loaded on Linux hosts (e.g. Ubuntu 26.04)
+for mod in wireguard ip_tables iptable_filter iptable_nat ip6_tables ip6table_filter ip6table_nat; do
+  if command -v sudo >/dev/null 2>&1; then
+    sudo -n modprobe "${mod}" 2>/dev/null || true
+  else
+    modprobe "${mod}" 2>/dev/null || true
+  fi
+done
 
 if [ "${SKIP_BUILD}" != "true" ]; then
   echo "[e2e] Building production Docker image ${IMAGE_TAG}..."
@@ -109,9 +138,10 @@ docker run -d \
   -v "${TMP_DIR}/app-data:/etc/wireguard" \
   "${IMAGE_TAG}" >/dev/null
 
-wait_for_http "setup container" "http://127.0.0.1:${SETUP_PORT}/healthz" 90
-wait_for_http "app container" "http://127.0.0.1:${APP_PORT}/healthz" 90
+wait_for_container_ready "${SETUP_CONTAINER}" "${SETUP_PORT}" 90
+wait_for_container_ready "${APP_CONTAINER}" "${APP_PORT}" 90
 wait_for_wg "${APP_CONTAINER}" 60
+seed_client_role_user "${APP_CONTAINER}" "${E2E_USERNAME}" "${E2E_CLIENT_USERNAME}"
 
 echo "[e2e] Running Playwright E2E and visual regression tests..."
 cd "${E2E_DIR}"
@@ -119,4 +149,6 @@ PLAYWRIGHT_BASE_URL="http://127.0.0.1:${APP_PORT}" \
 E2E_SETUP_BASE_URL="http://127.0.0.1:${SETUP_PORT}" \
 E2E_USERNAME="${E2E_USERNAME}" \
 E2E_PASSWORD="${E2E_PASSWORD}" \
+E2E_CLIENT_USERNAME="${E2E_CLIENT_USERNAME}" \
+E2E_CLIENT_PASSWORD="${E2E_PASSWORD}" \
 npx playwright test "$@"
