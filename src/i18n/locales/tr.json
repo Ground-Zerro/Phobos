@@ -44,7 +44,8 @@
     "disabled": "Devre dışı",
     "close": "Kapat",
     "showPassword": "Parolayı göster",
-    "hidePassword": "Parolayı gizle"
+    "hidePassword": "Parolayı gizle",
+    "retry": "Yeniden dene"
   },
   "setup": {
     "welcome": "PhobosWG kurulumuna hoş geldiniz",
@@ -86,7 +87,8 @@
     "donate": "Bağış Yap",
     "primaryNav": "Ana gezinme",
     "adminNav": "Yönetim bölümleri",
-    "selectLanguage": "Dil seçin"
+    "selectLanguage": "Dil seçin",
+    "accountMenu": "Hesap menüsü"
   },
   "login": {
     "signIn": "Giriş Yap",
@@ -160,7 +162,13 @@
     "download": "İndirme",
     "upload": "Yükleme",
     "clearSearch": "Aramayı temizle",
-    "edit": "İstemciyi düzenle"
+    "edit": "İstemciyi düzenle",
+    "online": "Çevrimiçi",
+    "offline": "Çevrimdışı",
+    "onlineWindowHint": "Son 3 dakika içinde aktif veya el sıkışma var",
+    "staleWarning": "Yenilenemedi — son güncellenen veriler gösteriliyor",
+    "lastUpdated": "Güncellendi {time}",
+    "loadError": "İstemciler yüklenemedi"
   },
   "dialog": {
     "change": "Değiştir",

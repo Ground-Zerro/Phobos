@@ -44,7 +44,8 @@
     "disabled": "Nonaktif",
     "close": "Tutup",
     "showPassword": "Tampilkan kata sandi",
-    "hidePassword": "Sembunyikan kata sandi"
+    "hidePassword": "Sembunyikan kata sandi",
+    "retry": "Coba lagi"
   },
   "setup": {
     "welcome": "Selamat datang di pengaturan pertama PhobosWG anda",
@@ -86,7 +87,8 @@
     "donate": "Donasi",
     "primaryNav": "Navigasi utama",
     "adminNav": "Bagian admin",
-    "selectLanguage": "Pilih bahasa"
+    "selectLanguage": "Pilih bahasa",
+    "accountMenu": "Menu akun"
   },
   "login": {
     "signIn": "Masuk",
@@ -160,7 +162,13 @@
     "download": "Unduhan",
     "upload": "Unggahan",
     "clearSearch": "Hapus pencarian",
-    "edit": "Edit klien"
+    "edit": "Edit klien",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineWindowHint": "Aktif atau handshake dalam 3 menit terakhir",
+    "staleWarning": "Gagal memuat ulang — menampilkan data terakhir",
+    "lastUpdated": "Diperbarui {time}",
+    "loadError": "Gagal memuat klien"
   },
   "dialog": {
     "change": "Ubah",

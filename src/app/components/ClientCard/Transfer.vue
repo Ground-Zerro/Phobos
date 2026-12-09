@@ -12,7 +12,7 @@
       />
       <div class="flex flex-col leading-tight">
         <span class="text-xs font-semibold text-ink-1">
-          {{ bytes(row.current) }}/s
+          {{ row.current === null ? '—' : `${bytes(row.current)}/s` }}
         </span>
         <span class="mt-0.5 text-[10.5px] text-ink-3">
           {{ bytes(row.total) }}

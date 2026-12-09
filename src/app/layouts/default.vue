@@ -116,18 +116,5 @@ const isClientsRoute = computed(
 const isAdminRoute = computed(() => route.path.startsWith('/admin'));
 const isMeRoute = computed(() => route.path === '/me');
 
-const _logout = useSubmit(
-  '/api/session',
-  { method: 'delete' },
-  {
-    revert: async () => {
-      await navigateTo('/login');
-    },
-    noSuccessToast: true,
-  }
-);
-
-function logout() {
-  return _logout(undefined);
-}
+const logout = useLogout();
 </script>

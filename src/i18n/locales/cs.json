@@ -44,7 +44,8 @@
     "disabled": "Vypnuto",
     "close": "Zavřít",
     "showPassword": "Zobrazit heslo",
-    "hidePassword": "Skrýt heslo"
+    "hidePassword": "Skrýt heslo",
+    "retry": "Zkusit znovu"
   },
   "setup": {
     "welcome": "Vítejte u první instalace PhobosWG",
@@ -86,7 +87,8 @@
     "donate": "Přispět",
     "primaryNav": "Hlavní navigace",
     "adminNav": "Sekce administrace",
-    "selectLanguage": "Vybrat jazyk"
+    "selectLanguage": "Vybrat jazyk",
+    "accountMenu": "Nabídka účtu"
   },
   "login": {
     "signIn": "Přihlásit se",
@@ -160,7 +162,13 @@
     "download": "Stahování",
     "upload": "Nahrávání",
     "clearSearch": "Vymazat hledání",
-    "edit": "Upravit klienta"
+    "edit": "Upravit klienta",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineWindowHint": "Aktivní nebo handshake za poslední 3 minuty",
+    "staleWarning": "Nepodařilo se obnovit — zobrazena poslední data",
+    "lastUpdated": "Aktualizováno {time}",
+    "loadError": "Nepodařilo se načíst klienty"
   },
   "dialog": {
     "change": "Změnit",

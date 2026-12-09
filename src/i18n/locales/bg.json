@@ -44,7 +44,8 @@
     "disabled": "Изключен",
     "close": "Затвори",
     "showPassword": "Покажи паролата",
-    "hidePassword": "Скрий паролата"
+    "hidePassword": "Скрий паролата",
+    "retry": "Опитай отново"
   },
   "setup": {
     "welcome": "Добре дошъл в първоначалната настройка на PhobosWG",
@@ -86,7 +87,8 @@
     "donate": "Дарение",
     "primaryNav": "Основна навигация",
     "adminNav": "Административни секции",
-    "selectLanguage": "Избор на език"
+    "selectLanguage": "Избор на език",
+    "accountMenu": "Меню на акаунта"
   },
   "login": {
     "signIn": "Вход",
@@ -160,7 +162,13 @@
     "download": "Изтеглени",
     "upload": "Качени",
     "clearSearch": "Изчисти търсенето",
-    "edit": "Редактирай клиент"
+    "edit": "Редактирай клиент",
+    "online": "Онлайн",
+    "offline": "Офлайн",
+    "onlineWindowHint": "Активност или handshake през последните 3 минути",
+    "staleWarning": "Неуспешно обновяване — показват се последните данни",
+    "lastUpdated": "Обновено {time}",
+    "loadError": "Неуспешно зареждане на клиентите"
   },
   "dialog": {
     "change": "Промени",

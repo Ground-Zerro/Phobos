@@ -43,7 +43,8 @@
     "disabled": "已停用",
     "close": "關閉",
     "showPassword": "顯示密碼",
-    "hidePassword": "隱藏密碼"
+    "hidePassword": "隱藏密碼",
+    "retry": "重試"
   },
   "setup": {
     "welcome": "歡迎首次設定您的 PhobosWG",
@@ -63,7 +64,8 @@
     "donate": "贊助",
     "primaryNav": "主導覽",
     "adminNav": "管理分區",
-    "selectLanguage": "選擇語言"
+    "selectLanguage": "選擇語言",
+    "accountMenu": "帳戶選單"
   },
   "login": {
     "signIn": "登入",
@@ -119,7 +121,13 @@
     "download": "下載",
     "upload": "上傳",
     "clearSearch": "清除搜尋",
-    "edit": "編輯用戶端"
+    "edit": "編輯用戶端",
+    "online": "線上",
+    "offline": "離線",
+    "onlineWindowHint": "最近 3 分鐘內有活動或交握",
+    "staleWarning": "無法重新整理 — 顯示最後更新的資料",
+    "lastUpdated": "更新於 {time}",
+    "loadError": "載入用戶端失敗"
   },
   "dialog": {
     "change": "變更",

@@ -43,7 +43,8 @@
     "disabled": "Desactivado",
     "close": "Pechar",
     "showPassword": "Mostrar contrasinal",
-    "hidePassword": "Ocultar contrasinal"
+    "hidePassword": "Ocultar contrasinal",
+    "retry": "Tentar de novo"
   },
   "setup": {
     "welcome": "Benvido á túa primeira configuración de PhobosWG",
@@ -63,7 +64,8 @@
     "donate": "Doar",
     "primaryNav": "Navegación principal",
     "adminNav": "Seccións de administración",
-    "selectLanguage": "Seleccionar idioma"
+    "selectLanguage": "Seleccionar idioma",
+    "accountMenu": "Menú da conta"
   },
   "login": {
     "signIn": "Iniciar sesión",
@@ -116,7 +118,13 @@
     "download": "Descarga",
     "upload": "Subida",
     "clearSearch": "Limpar busca",
-    "edit": "Editar cliente"
+    "edit": "Editar cliente",
+    "online": "En liña",
+    "offline": "Sen conexión",
+    "onlineWindowHint": "Activo ou con handshake nos últimos 3 minutos",
+    "staleWarning": "Non se puido actualizar — amosando os últimos datos",
+    "lastUpdated": "Actualizado {time}",
+    "loadError": "Erro ao cargar os clientes"
   },
   "dialog": {
     "change": "Cambiar",

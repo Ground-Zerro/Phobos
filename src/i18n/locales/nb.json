@@ -44,7 +44,8 @@
     "disabled": "Deaktivert",
     "close": "Lukk",
     "showPassword": "Vis passord",
-    "hidePassword": "Skjul passord"
+    "hidePassword": "Skjul passord",
+    "retry": "Prøv igjen"
   },
   "setup": {
     "welcome": "Velkommen til ditt oppsett av PhobosWG",
@@ -86,7 +87,8 @@
     "donate": "Doner",
     "primaryNav": "Hovednavigasjon",
     "adminNav": "Admin-seksjoner",
-    "selectLanguage": "Velg språk"
+    "selectLanguage": "Velg språk",
+    "accountMenu": "Kontomeny"
   },
   "login": {
     "signIn": "Logg inn",
@@ -160,7 +162,13 @@
     "download": "Nedlasting",
     "upload": "Opplasting",
     "clearSearch": "Tøm søk",
-    "edit": "Rediger klient"
+    "edit": "Rediger klient",
+    "online": "Tilkoblet",
+    "offline": "Frakoblet",
+    "onlineWindowHint": "Aktiv eller handshake de siste 3 minuttene",
+    "staleWarning": "Kunne ikke oppdatere — viser sist lagrede data",
+    "lastUpdated": "Oppdatert {time}",
+    "loadError": "Kunne ikke laste klienter"
   },
   "dialog": {
     "change": "Endre",

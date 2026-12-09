@@ -8,10 +8,8 @@
 
 <script setup lang="ts">
 const globalStore = useGlobalStore();
-const clientsStore = useClientsStore();
 
 function toggleSort() {
   globalStore.sortClient = !globalStore.sortClient;
-  clientsStore.resort();
 }
 </script>

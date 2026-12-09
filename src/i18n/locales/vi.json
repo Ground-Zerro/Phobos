@@ -44,7 +44,8 @@
     "disabled": "Đã tắt",
     "close": "Đóng",
     "showPassword": "Hiện mật khẩu",
-    "hidePassword": "Ẩn mật khẩu"
+    "hidePassword": "Ẩn mật khẩu",
+    "retry": "Thử lại"
   },
   "setup": {
     "welcome": "Chào mừng đến với thiết lập đầu tiên của PhobosWG",
@@ -86,7 +87,8 @@
     "donate": "Ủng hộ",
     "primaryNav": "Điều hướng chính",
     "adminNav": "Mục quản trị",
-    "selectLanguage": "Chọn ngôn ngữ"
+    "selectLanguage": "Chọn ngôn ngữ",
+    "accountMenu": "Menu tài khoản"
   },
   "login": {
     "signIn": "Đăng nhập",
@@ -160,7 +162,13 @@
     "download": "Tải xuống",
     "upload": "Tải lên",
     "clearSearch": "Xóa tìm kiếm",
-    "edit": "Chỉnh sửa máy khách"
+    "edit": "Chỉnh sửa máy khách",
+    "online": "Trực tuyến",
+    "offline": "Ngoại tuyến",
+    "onlineWindowHint": "Hoạt động hoặc có handshake trong 3 phút qua",
+    "staleWarning": "Không thể làm mới — đang hiển thị dữ liệu gần nhất",
+    "lastUpdated": "Cập nhật {time}",
+    "loadError": "Không thể tải danh sách client"
   },
   "dialog": {
     "change": "Thay đổi",

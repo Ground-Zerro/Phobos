@@ -70,7 +70,9 @@ const { selectable } = await usePresetSummaries();
 const existingNames = computed(
   () =>
     new Set(
-      (clientsStore.clients ?? []).map((c) => normalizeClientName(c.name))
+      (clientsStore.summaryClients ?? []).map((c) =>
+        normalizeClientName(c.name)
+      )
     )
 );
 

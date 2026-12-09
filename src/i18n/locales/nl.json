@@ -44,7 +44,8 @@
     "disabled": "Uitgeschakeld",
     "close": "Sluiten",
     "showPassword": "Wachtwoord tonen",
-    "hidePassword": "Wachtwoord verbergen"
+    "hidePassword": "Wachtwoord verbergen",
+    "retry": "Opnieuw proberen"
   },
   "setup": {
     "welcome": "Welkom bij uw eerste installatie van PhobosWG",
@@ -86,7 +87,8 @@
     "donate": "Donatie",
     "primaryNav": "Hoofdnavigatie",
     "adminNav": "Beheersecties",
-    "selectLanguage": "Taal selecteren"
+    "selectLanguage": "Taal selecteren",
+    "accountMenu": "Accountmenu"
   },
   "login": {
     "signIn": "Inloggen",
@@ -160,7 +162,13 @@
     "download": "Download",
     "upload": "Upload",
     "clearSearch": "Zoekopdracht wissen",
-    "edit": "Client bewerken"
+    "edit": "Client bewerken",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineWindowHint": "Actief of handshake in de afgelopen 3 minuten",
+    "staleWarning": "Vernieuwen mislukt — laatst bijgewerkte gegevens worden getoond",
+    "lastUpdated": "Bijgewerkt {time}",
+    "loadError": "Kan clients niet laden"
   },
   "dialog": {
     "change": "Wijzigen",

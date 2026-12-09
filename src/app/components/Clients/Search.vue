@@ -8,7 +8,6 @@
       type="text"
       :placeholder="$t('client.search')"
       class="hr-control pl-9 pr-8"
-      @input="updateSearch"
     />
     <button
       v-if="searchQuery"
@@ -25,14 +24,13 @@
 
 <script setup lang="ts">
 const clientsStore = useClientsStore();
-const searchQuery = ref('');
 
-const updateSearch = useDebounceFn(() => {
-  clientsStore.setSearchQuery(searchQuery.value);
-}, 300);
+const searchQuery = computed({
+  get: () => clientsStore.filterQuery,
+  set: (value: string) => clientsStore.setSearchQuery(value),
+});
 
 function clearSearch() {
-  searchQuery.value = '';
   clientsStore.setSearchQuery('');
 }
 </script>

@@ -44,7 +44,8 @@
     "disabled": "Disabled",
     "close": "Close",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "retry": "Retry"
   },
   "setup": {
     "welcome": "Welcome to your first setup of PhobosWG",
@@ -86,7 +87,8 @@
     "donate": "Donate",
     "primaryNav": "Primary navigation",
     "adminNav": "Admin sections",
-    "selectLanguage": "Select language"
+    "selectLanguage": "Select language",
+    "accountMenu": "Account menu"
   },
   "login": {
     "signIn": "Sign In",
@@ -160,7 +162,13 @@
     "download": "Download",
     "upload": "Upload",
     "clearSearch": "Clear search",
-    "edit": "Edit client"
+    "edit": "Edit client",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineWindowHint": "Active or had a handshake within the last 3 minutes",
+    "staleWarning": "Unable to refresh — showing last updated data",
+    "lastUpdated": "Updated {time}",
+    "loadError": "Failed to load clients"
   },
   "dialog": {
     "change": "Change",

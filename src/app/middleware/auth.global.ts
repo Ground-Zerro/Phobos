@@ -6,7 +6,19 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const event = useRequestEvent();
 
   const authStore = useAuthStore();
-  authStore.userData = await authStore.getSession(event);
+  const prevUser = authStore.userData;
+  const nextUser = await authStore.getSession(event);
+  authStore.userData = nextUser;
+
+  const identityChanged =
+    prevUser !== null &&
+    (nextUser === null ||
+      nextUser.id !== prevUser.id ||
+      nextUser.username !== prevUser.username);
+
+  if (identityChanged || !nextUser?.username) {
+    useClientsStore().reset();
+  }
 
   if (to.path === '/login') {
     if (authStore.userData?.username) {

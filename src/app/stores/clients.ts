@@ -1,37 +1,39 @@
+import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { sha256 } from 'js-sha256';
 import type { TypedInternalResponse } from 'nitropack/types';
+import {
+  advanceClientRuntime,
+  extractHttpStatus,
+  isAbortError,
+  matchesClientFilter,
+  type ClientRuntimeState,
+} from '../utils/clientRuntime';
+import { toErrorMessage } from '../utils/errors';
+import { sortByProperty } from '../utils/math';
 
-type WGClientReturn = TypedInternalResponse<
+export type WGClientReturn = TypedInternalResponse<
   '/api/client',
   unknown,
   'get'
 >[number];
 
-type TransferSeries = { name: string; data: number[] }[];
-
-type ClientRuntime = {
-  transferRxHistory: number[];
-  transferRxPrevious: number;
-  transferRxCurrent: number;
-  transferRxSeries: TransferSeries;
-  transferTxHistory: number[];
-  transferTxPrevious: number;
-  transferTxCurrent: number;
-  transferTxSeries: TransferSeries;
-};
+export type ClientsLoadStatus =
+  | 'idle'
+  | 'loading'
+  | 'ready'
+  | 'stale'
+  | 'error';
 
 export type LocalClient = WGClientReturn & {
   avatar?: string;
 } & Pick<
-    ClientRuntime,
+    ClientRuntimeState,
     | 'transferRxCurrent'
     | 'transferRxSeries'
     | 'transferTxCurrent'
     | 'transferTxSeries'
   >;
-
-const HISTORY_LENGTH = 50;
 
 function gravatarUrl(name: string): string | undefined {
   if (!name.includes('@') || !name.includes('.')) {
@@ -40,91 +42,81 @@ function gravatarUrl(name: string): string | undefined {
   return `https://gravatar.com/avatar/${sha256(name.toLowerCase().trim())}.jpg`;
 }
 
-function createRuntime(client: WGClientReturn): ClientRuntime {
-  return {
-    transferRxHistory: Array(HISTORY_LENGTH).fill(0),
-    transferRxPrevious: client.transferRx ?? 0,
-    transferRxCurrent: 0,
-    transferRxSeries: [],
-    transferTxHistory: Array(HISTORY_LENGTH).fill(0),
-    transferTxPrevious: client.transferTx ?? 0,
-    transferTxCurrent: 0,
-    transferTxSeries: [],
-  };
-}
-
-function advance(
-  runtime: ClientRuntime,
-  client: WGClientReturn,
-  updateCharts: boolean
-) {
-  const rx = client.transferRx ?? 0;
-  const tx = client.transferTx ?? 0;
-  runtime.transferRxCurrent = Math.max(0, rx - runtime.transferRxPrevious);
-  runtime.transferRxPrevious = rx;
-  runtime.transferTxCurrent = Math.max(0, tx - runtime.transferTxPrevious);
-  runtime.transferTxPrevious = tx;
-
-  if (!updateCharts) {
-    return;
-  }
-
-  runtime.transferRxHistory.push(runtime.transferRxCurrent);
-  runtime.transferRxHistory.shift();
-  runtime.transferTxHistory.push(runtime.transferTxCurrent);
-  runtime.transferTxHistory.shift();
-  runtime.transferRxSeries = [{ name: 'Rx', data: runtime.transferRxHistory }];
-  runtime.transferTxSeries = [{ name: 'Tx', data: runtime.transferTxHistory }];
+function monotonicNow(): number {
+  return typeof performance !== 'undefined' &&
+    typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
 }
 
 export const useClientsStore = defineStore('Clients', () => {
   const globalStore = useGlobalStore();
+  const authStore = useAuthStore();
   const requestFetch = useRequestFetch();
-  const clients = ref<null | LocalClient[]>(null);
-  const summaryClients = ref<null | LocalClient[]>(null);
-  const isSearching = ref(false);
-  const runtimes = new Map<number, ClientRuntime>();
-  const avatars = new Map<string, string | undefined>();
 
-  const filterQuery = ref<string | undefined>(undefined);
-  const hasActiveFilter = computed(() => Boolean(filterQuery.value));
+  const allClients = ref<LocalClient[] | null>(null);
+  const filterQuery = ref('');
+  const status = ref<ClientsLoadStatus>('idle');
+  const error = ref<string | null>(null);
+  const lastUpdatedAt = ref<number | null>(null);
+  const isRefreshing = ref(false);
+
+  const runtimes = new Map<number, ClientRuntimeState>();
+  const avatars = new Map<string, string | undefined>();
 
   let activeController: AbortController | null = null;
   let requestSeq = 0;
   let inFlight = false;
 
-  function avatarFor(name: string) {
+  const hasActiveFilter = computed(() => filterQuery.value.trim().length > 0);
+  const summaryClients = computed(() => allClients.value);
+
+  const clients = computed<LocalClient[] | null>(() => {
+    if (allClients.value === null) {
+      return null;
+    }
+    const query = filterQuery.value;
+    const filtered = query.trim()
+      ? allClients.value.filter((client) => matchesClientFilter(client, query))
+      : [...allClients.value];
+    return sortByProperty(filtered, 'name', globalStore.sortClient);
+  });
+
+  function avatarFor(name: string): string | undefined {
     if (!avatars.has(name)) {
       avatars.set(name, gravatarUrl(name));
     }
     return avatars.get(name);
   }
 
-  function prune(present: ReadonlySet<number>) {
+  function pruneCaches(
+    presentIds: ReadonlySet<number>,
+    presentNames: ReadonlySet<string>
+  ) {
     for (const id of runtimes.keys()) {
-      if (!present.has(id)) {
+      if (!presentIds.has(id)) {
         runtimes.delete(id);
+      }
+    }
+    for (const name of avatars.keys()) {
+      if (!presentNames.has(name)) {
+        avatars.delete(name);
       }
     }
   }
 
-  function sorted(list: LocalClient[]) {
-    return sortByProperty(list, 'name', globalStore.sortClient);
-  }
-
   function toLocalClient(
     client: WGClientReturn,
-    updateCharts: boolean,
-    shouldAdvance: boolean
+    sampledAt: number,
+    updateCharts: boolean
   ): LocalClient {
-    let runtime = runtimes.get(client.id);
-    if (!runtime) {
-      runtime = createRuntime(client);
-      runtimes.set(client.id, runtime);
-    }
-    if (shouldAdvance) {
-      advance(runtime, client, updateCharts);
-    }
+    const runtime = advanceClientRuntime(
+      runtimes.get(client.id),
+      client,
+      sampledAt,
+      updateCharts
+    );
+    runtimes.set(client.id, runtime);
 
     return {
       ...client,
@@ -136,20 +128,38 @@ export const useClientsStore = defineStore('Clients', () => {
     };
   }
 
-  function isAbortError(error: unknown): boolean {
-    if (!error || typeof error !== 'object') {
-      return false;
-    }
-    const err = error as { name?: string; cause?: { name?: string } };
-    return err.name === 'AbortError' || err.cause?.name === 'AbortError';
+  function cancelPending() {
+    requestSeq++;
+    activeController?.abort();
+    activeController = null;
+    inFlight = false;
+    isRefreshing.value = false;
   }
+
+  function reset() {
+    cancelPending();
+    allClients.value = null;
+    filterQuery.value = '';
+    status.value = 'idle';
+    error.value = null;
+    lastUpdatedAt.value = null;
+    runtimes.clear();
+    avatars.clear();
+  }
+
+  watch(
+    () => authStore.userData?.id ?? null,
+    (nextUserId, prevUserId) => {
+      if (nextUserId !== prevUserId) {
+        reset();
+      }
+    }
+  );
 
   async function refresh({
     updateCharts = false,
     fromPolling = false,
-    skipSummary = false,
-  } = {}) {
-    // Drop overlapping background ticks instead of canceling active requests
+  } = {}): Promise<void> {
     if (fromPolling && inFlight) {
       return;
     }
@@ -158,79 +168,72 @@ export const useClientsStore = defineStore('Clients', () => {
     const controller = new AbortController();
     activeController = controller;
     const seq = ++requestSeq;
-    inFlight = true;
+    const sessionUserId = authStore.userData?.id ?? null;
 
-    const activeFilter = filterQuery.value;
+    inFlight = true;
+    isRefreshing.value = true;
+    if (allClients.value === null) {
+      status.value = 'loading';
+    }
 
     try {
-      if (activeFilter) {
-        const shouldFetchSummary =
-          !skipSummary || summaryClients.value === null;
-        const [filteredFetched, allFetched] = await Promise.all([
-          requestFetch<WGClientReturn[]>('/api/client', {
-            method: 'get',
-            params: { filter: activeFilter },
-            signal: controller.signal,
-          }),
-          shouldFetchSummary
-            ? requestFetch<WGClientReturn[]>('/api/client', {
-                method: 'get',
-                signal: controller.signal,
-              }).catch((err) => {
-                if (isAbortError(err)) throw err;
-                return null;
-              })
-            : Promise.resolve(null),
-        ]);
-
-        if (seq !== requestSeq) {
-          return;
-        }
-
-        if (allFetched) {
-          const present = new Set<number>();
-          const allLocal = allFetched.map((client) => {
-            present.add(client.id);
-            return toLocalClient(client, updateCharts, true);
-          });
-          prune(present);
-          summaryClients.value = allLocal;
-        }
-
-        const shouldAdvanceFiltered = !allFetched && !skipSummary;
-        const transformed = filteredFetched.map((client) =>
-          toLocalClient(client, updateCharts, shouldAdvanceFiltered)
-        );
-        clients.value = sorted(transformed);
-        return;
-      }
-
       const fetched = await requestFetch<WGClientReturn[]>('/api/client', {
         method: 'get',
         signal: controller.signal,
       });
 
-      if (seq !== requestSeq) {
+      if (
+        seq !== requestSeq ||
+        (authStore.userData?.id ?? null) !== sessionUserId
+      ) {
         return;
       }
 
-      const present = new Set<number>();
+      const sampledAt = monotonicNow();
+      const presentIds = new Set<number>();
+      const presentNames = new Set<string>();
       const transformed = fetched.map((client) => {
-        present.add(client.id);
-        return toLocalClient(client, updateCharts, true);
+        presentIds.add(client.id);
+        presentNames.add(client.name);
+        return toLocalClient(client, sampledAt, updateCharts);
       });
 
-      prune(present);
-      summaryClients.value = transformed;
-      clients.value = sorted(transformed);
-    } catch (error) {
-      if (!controller.signal.aborted && !isAbortError(error)) {
-        throw error;
+      pruneCaches(presentIds, presentNames);
+      allClients.value = transformed;
+      status.value = 'ready';
+      error.value = null;
+      lastUpdatedAt.value = Date.now();
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        isAbortError(err) ||
+        seq !== requestSeq ||
+        (authStore.userData?.id ?? null) !== sessionUserId
+      ) {
+        return;
       }
+
+      const httpStatus = extractHttpStatus(err);
+      if (httpStatus === 401) {
+        reset();
+        authStore.userData = null;
+        void navigateTo('/login');
+        return;
+      }
+
+      if (httpStatus === 403) {
+        reset();
+        status.value = 'error';
+        error.value = toErrorMessage(err, 'Permission denied');
+        return;
+      }
+
+      error.value = toErrorMessage(err, 'Failed to load clients');
+      status.value = allClients.value !== null ? 'stale' : 'error';
     } finally {
       if (seq === requestSeq) {
         inFlight = false;
-        isSearching.value = false;
+        isRefreshing.value = false;
         if (activeController === controller) {
           activeController = null;
         }
@@ -238,40 +241,22 @@ export const useClientsStore = defineStore('Clients', () => {
     }
   }
 
-  function resort() {
-    if (clients.value) {
-      clients.value = sorted([...clients.value]);
-    }
-  }
-
-  function setSearchQuery(filter: string) {
-    const normalized = filter.trim() || undefined;
-    if (normalized === filterQuery.value) {
-      return;
-    }
-    filterQuery.value = normalized;
-    isSearching.value = true;
-    refresh({
-      updateCharts: globalStore.uiShowCharts,
-      skipSummary: Boolean(normalized),
-    }).catch(console.error);
-  }
-
-  function cancelPending() {
-    requestSeq++;
-    activeController?.abort();
-    activeController = null;
-    inFlight = false;
+  function setSearchQuery(query: string) {
+    filterQuery.value = query;
   }
 
   return {
     clients,
     summaryClients,
+    filterQuery,
     hasActiveFilter,
-    isSearching,
+    status,
+    error,
+    lastUpdatedAt,
+    isRefreshing,
     refresh,
-    resort,
     setSearchQuery,
     cancelPending,
+    reset,
   };
 });
