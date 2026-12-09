@@ -635,6 +635,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     expect(transitionStyles.panel).toContain("background-color");
 
     // Rapid consecutive theme toggles must not leak hr-theme-transition or prematurely clear
+    // Trigger 3 rapid clicks in-page (0ms, 40ms, 80ms) so CI RPC latency cannot exceed the 220ms window
     await page.evaluate(() => {
       const win = window as unknown as Record<string, unknown>;
       const log = win.__themeTransitionLog as {
@@ -644,11 +645,12 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       log.added = 0;
       log.removed = 0;
     });
-    await themeBtn.click();
-    await page.waitForTimeout(40);
-    await themeBtn.click();
-    await page.waitForTimeout(40);
-    await themeBtn.click();
+    await themeBtn.evaluate((el) => {
+      const btn = el as HTMLButtonElement;
+      btn.click();
+      setTimeout(() => btn.click(), 40);
+      setTimeout(() => btn.click(), 80);
+    });
     await expect
       .poll(
         () =>

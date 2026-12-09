@@ -75,8 +75,11 @@ test.describe("Cross-browser live smoke (Chromium, Firefox, WebKit)", () => {
     dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: /delete client/i }).click();
+    await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(BASE_ROOT_RE);
-    await expect(page.getByText(clientName, { exact: true })).toBeHidden();
+    await expect(
+      page.locator("main").getByText(clientName, { exact: true }),
+    ).toHaveCount(0);
 
     // Logout works cleanly
     await page.getByRole("button", { name: /logout/i }).first().click();
