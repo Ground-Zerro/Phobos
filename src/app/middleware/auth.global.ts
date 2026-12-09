@@ -16,7 +16,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
       nextUser.id !== prevUser.id ||
       nextUser.username !== prevUser.username);
 
-  if (identityChanged || !nextUser?.username) {
+  if (import.meta.client && (identityChanged || !nextUser?.username)) {
     useClientsStore().reset();
   }
 

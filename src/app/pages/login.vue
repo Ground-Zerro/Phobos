@@ -116,10 +116,9 @@ type SessionResponse = TypedInternalResponse<'/api/session', unknown, 'post'>;
 
 const toast = useToast();
 const { t } = useI18n();
-const clientsStore = useClientsStore();
 
 onMounted(() => {
-  clientsStore.reset();
+  useClientsStore().reset();
 });
 
 const authenticating = ref(false);
@@ -138,7 +137,7 @@ const _submit = useSubmit<SessionResponse>(
     revert: async (success, data) => {
       if (success) {
         if (data?.status === 'success') {
-          clientsStore.reset();
+          useClientsStore().reset();
           await navigateTo('/');
         } else if (data?.status === 'TOTP_REQUIRED') {
           authenticating.value = false;

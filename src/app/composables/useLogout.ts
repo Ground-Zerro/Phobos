@@ -1,13 +1,12 @@
 export function useLogout() {
   const authStore = useAuthStore();
-  const clientsStore = useClientsStore();
 
   const submit = useSubmit(
     '/api/session',
     { method: 'delete' },
     {
       revert: async () => {
-        clientsStore.reset();
+        useClientsStore().reset();
         authStore.userData = null;
         await navigateTo('/login');
       },
@@ -16,7 +15,7 @@ export function useLogout() {
   );
 
   return () => {
-    clientsStore.cancelPending();
+    useClientsStore().cancelPending();
     return submit(undefined);
   };
 }
