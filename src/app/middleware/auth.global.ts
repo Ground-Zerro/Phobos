@@ -12,9 +12,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const identityChanged =
     prevUser !== null &&
-    (nextUser === null ||
-      nextUser.id !== prevUser.id ||
-      nextUser.username !== prevUser.username);
+    sessionScopeKey(nextUser) !== sessionScopeKey(prevUser);
 
   if (import.meta.client && (identityChanged || !nextUser?.username)) {
     useClientsStore().reset();

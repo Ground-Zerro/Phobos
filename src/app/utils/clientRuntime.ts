@@ -7,6 +7,8 @@ export type TransferCounterSample = {
 
 export type ClientRuntimeState = {
   seriesKey: string;
+  timestampSource: 'server' | 'client';
+  lastSnapshotAt: number | null;
   rxSample: TransferCounterSample | null;
   txSample: TransferCounterSample | null;
   transferRxCurrent: number | null;
@@ -23,6 +25,7 @@ export type ClientRuntimeInput = {
   socks5Login?: string | null;
   transferRx: number | null | undefined;
   transferTx: number | null | undefined;
+  runtimeSampledAt?: number | null;
   preset: {
     id: number;
     mode: 'WIREGUARD' | 'SOCKS5';
@@ -35,16 +38,39 @@ export type ClientFilterTarget = {
   ipv6Address: string;
 };
 
+export type SessionScopeUser = {
+  id: number;
+  username?: string | null;
+  role?: unknown;
+};
+
 export const TRANSFER_HISTORY_LENGTH = 50;
+
+const REGEX_ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
 
 function isValidCounter(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
+function isValidTimestamp(value: number | null | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+export function sessionScopeKey(
+  user: SessionScopeUser | null | undefined
+): string | null {
+  if (!user) {
+    return null;
+  }
+  const role =
+    user.role === null || user.role === undefined ? '' : String(user.role);
+  return `${user.id}:${user.username ?? ''}:${role}`;
+}
+
 export function clientSeriesKey(client: ClientRuntimeInput): string {
   const identity =
     client.preset.mode === 'SOCKS5'
-      ? (client.socks5Login ?? `preset:${client.preset.id}`)
+      ? `preset:${client.preset.id}:${client.socks5Login ?? ''}`
       : (client.publicKey ?? `preset:${client.preset.id}`);
   return `${client.preset.mode}:${identity}:${client.enabled ? '1' : '0'}`;
 }
@@ -85,7 +111,9 @@ export function computeCounterRate(
 export function createClientRuntime(
   client: ClientRuntimeInput,
   sampledAt: number,
-  updateCharts = false
+  updateCharts = false,
+  timestampSource: 'server' | 'client' = 'client',
+  lastSnapshotAt: number | null = null
 ): ClientRuntimeState {
   const rxSample = isValidCounter(client.transferRx)
     ? { bytes: client.transferRx, sampledAt }
@@ -110,6 +138,8 @@ export function createClientRuntime(
 
   return {
     seriesKey: clientSeriesKey(client),
+    timestampSource,
+    lastSnapshotAt,
     rxSample,
     txSample,
     transferRxCurrent,
@@ -128,12 +158,46 @@ export function createClientRuntime(
 export function advanceClientRuntime(
   existing: ClientRuntimeState | undefined,
   client: ClientRuntimeInput,
-  sampledAt: number,
+  fallbackSampledAt: number,
   updateCharts: boolean
 ): ClientRuntimeState {
   const key = clientSeriesKey(client);
-  if (!existing || existing.seriesKey !== key) {
-    return createClientRuntime(client, sampledAt, updateCharts);
+  const serverSampledAt = isValidTimestamp(client.runtimeSampledAt)
+    ? client.runtimeSampledAt
+    : null;
+  const nextSource: 'server' | 'client' =
+    serverSampledAt !== null ? 'server' : 'client';
+  const sampledAt = serverSampledAt ?? fallbackSampledAt;
+
+  if (
+    !existing ||
+    existing.seriesKey !== key ||
+    existing.timestampSource !== nextSource
+  ) {
+    return createClientRuntime(
+      client,
+      sampledAt,
+      updateCharts,
+      nextSource,
+      serverSampledAt
+    );
+  }
+
+  // Repeated cached (or older) server snapshot: preserve baseline, rate, and chart series.
+  if (
+    nextSource === 'server' &&
+    existing.lastSnapshotAt !== null &&
+    serverSampledAt! <= existing.lastSnapshotAt
+  ) {
+    if (updateCharts && existing.transferRxSeries.length === 0) {
+      existing.transferRxSeries = [
+        { name: 'Rx', data: [...existing.transferRxHistory] },
+      ];
+      existing.transferTxSeries = [
+        { name: 'Tx', data: [...existing.transferTxHistory] },
+      ];
+    }
+    return existing;
   }
 
   const rx = computeCounterRate(
@@ -149,6 +213,7 @@ export function advanceClientRuntime(
     sampledAt
   );
 
+  existing.lastSnapshotAt = serverSampledAt;
   existing.rxSample = rx.sample;
   existing.transferRxCurrent = rx.rate;
   existing.txSample = tx.sample;
@@ -170,18 +235,47 @@ export function advanceClientRuntime(
   return existing;
 }
 
+export function sqlLikePatternToRegExp(rawQuery: string): RegExp | null {
+  const query = rawQuery.trim();
+  if (!query) {
+    return null;
+  }
+  let pattern = '';
+  let prevWildcard = false;
+  for (const ch of query) {
+    if (ch === '%') {
+      if (!prevWildcard) {
+        pattern += '[\\s\\S]*';
+        prevWildcard = true;
+      }
+    } else if (ch === '_') {
+      pattern += '[\\s\\S]';
+      prevWildcard = false;
+    } else {
+      pattern += ch.replace(REGEX_ESCAPE_RE, '\\$&');
+      prevWildcard = false;
+    }
+  }
+  return new RegExp(pattern, 'i');
+}
+
 export function matchesClientFilter(
   client: ClientFilterTarget,
-  rawQuery: string
+  rawQuery: string | RegExp | null
 ): boolean {
-  const query = rawQuery.trim().toLowerCase();
-  if (!query) {
+  const regex =
+    rawQuery instanceof RegExp
+      ? rawQuery
+      : rawQuery
+        ? sqlLikePatternToRegExp(rawQuery)
+        : null;
+  if (!regex) {
     return true;
   }
   return (
-    client.name.toLowerCase().includes(query) ||
-    client.ipv4Address.toLowerCase().includes(query) ||
-    client.ipv6Address.toLowerCase().includes(query)
+    regex.test(client.name) ||
+    regex.test(client.ipv4Address) ||
+    regex.test(client.ipv6Address)
   );
 }
 

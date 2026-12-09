@@ -136,7 +136,11 @@
         :disabled="clientsStore.isRefreshing"
         @click="retry"
       >
-        {{ $t('general.retry') }}
+        <IconsLoading
+          v-if="clientsStore.isRefreshing"
+          class="size-3.5 animate-spin"
+        />
+        <span>{{ $t('general.retry') }}</span>
       </BaseButton>
     </div>
 
@@ -196,7 +200,11 @@
             :disabled="clientsStore.isRefreshing"
             @click="retry"
           >
-            {{ $t('general.retry') }}
+            <IconsLoading
+              v-if="clientsStore.isRefreshing"
+              class="size-3.5 animate-spin"
+            />
+            <span>{{ $t('general.retry') }}</span>
           </BaseButton>
         </div>
         <div

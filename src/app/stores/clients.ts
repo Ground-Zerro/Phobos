@@ -7,6 +7,8 @@ import {
   extractHttpStatus,
   isAbortError,
   matchesClientFilter,
+  sessionScopeKey,
+  sqlLikePatternToRegExp,
   type ClientRuntimeState,
 } from '../utils/clientRuntime';
 import { toErrorMessage } from '../utils/errors';
@@ -67,6 +69,7 @@ export const useClientsStore = defineStore('Clients', () => {
   let activeController: AbortController | null = null;
   let requestSeq = 0;
   let inFlight = false;
+  let forbidden = false;
 
   const hasActiveFilter = computed(() => filterQuery.value.trim().length > 0);
   const summaryClients = computed(() => allClients.value);
@@ -75,9 +78,9 @@ export const useClientsStore = defineStore('Clients', () => {
     if (allClients.value === null) {
       return null;
     }
-    const query = filterQuery.value;
-    const filtered = query.trim()
-      ? allClients.value.filter((client) => matchesClientFilter(client, query))
+    const regex = sqlLikePatternToRegExp(filterQuery.value);
+    const filtered = regex
+      ? allClients.value.filter((client) => matchesClientFilter(client, regex))
       : [...allClients.value];
     return sortByProperty(filtered, 'name', globalStore.sortClient);
   });
@@ -143,14 +146,15 @@ export const useClientsStore = defineStore('Clients', () => {
     status.value = 'idle';
     error.value = null;
     lastUpdatedAt.value = null;
+    forbidden = false;
     runtimes.clear();
     avatars.clear();
   }
 
   watch(
-    () => authStore.userData?.id ?? null,
-    (nextUserId, prevUserId) => {
-      if (nextUserId !== prevUserId) {
+    () => sessionScopeKey(authStore.userData),
+    (nextScope, prevScope) => {
+      if (nextScope !== prevScope) {
         reset();
       }
     }
@@ -160,19 +164,22 @@ export const useClientsStore = defineStore('Clients', () => {
     updateCharts = false,
     fromPolling = false,
   } = {}): Promise<void> {
-    if (fromPolling && inFlight) {
+    if (fromPolling && (inFlight || forbidden)) {
       return;
+    }
+    if (!fromPolling) {
+      forbidden = false;
     }
 
     activeController?.abort();
     const controller = new AbortController();
     activeController = controller;
     const seq = ++requestSeq;
-    const sessionUserId = authStore.userData?.id ?? null;
+    const requestScope = sessionScopeKey(authStore.userData);
 
     inFlight = true;
     isRefreshing.value = true;
-    if (allClients.value === null) {
+    if (allClients.value === null && status.value === 'idle') {
       status.value = 'loading';
     }
 
@@ -184,7 +191,7 @@ export const useClientsStore = defineStore('Clients', () => {
 
       if (
         seq !== requestSeq ||
-        (authStore.userData?.id ?? null) !== sessionUserId
+        sessionScopeKey(authStore.userData) !== requestScope
       ) {
         return;
       }
@@ -202,13 +209,14 @@ export const useClientsStore = defineStore('Clients', () => {
       allClients.value = transformed;
       status.value = 'ready';
       error.value = null;
+      forbidden = false;
       lastUpdatedAt.value = Date.now();
     } catch (err) {
       if (
         controller.signal.aborted ||
         isAbortError(err) ||
         seq !== requestSeq ||
-        (authStore.userData?.id ?? null) !== sessionUserId
+        sessionScopeKey(authStore.userData) !== requestScope
       ) {
         return;
       }
@@ -223,6 +231,7 @@ export const useClientsStore = defineStore('Clients', () => {
 
       if (httpStatus === 403) {
         reset();
+        forbidden = true;
         status.value = 'error';
         error.value = toErrorMessage(err, 'Permission denied');
         return;
