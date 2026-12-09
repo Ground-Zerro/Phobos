@@ -41,7 +41,7 @@ export default defineConfig({
     },
     {
       name: "firefox",
-      testMatch: /visual-and-a11y\.spec\.ts/,
+      testMatch: /(visual-and-a11y|cross-browser-smoke)\.spec\.ts/,
       use: {
         ...devices["Desktop Firefox"],
         viewport: { width: 1280, height: 800 },
@@ -49,7 +49,7 @@ export default defineConfig({
     },
     {
       name: "webkit",
-      testMatch: /visual-and-a11y\.spec\.ts/,
+      testMatch: /(visual-and-a11y|cross-browser-smoke)\.spec\.ts/,
       use: {
         ...devices["Desktop Safari"],
         viewport: { width: 1280, height: 800 },

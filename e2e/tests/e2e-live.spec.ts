@@ -9,6 +9,7 @@ import {
   attachErrorGate,
   cleanupE2EResources,
   escapeRegex,
+  generateTotpCode,
   gotoHydrated,
   loginAs,
   loginAsAdmin,
@@ -64,19 +65,24 @@ test.describe.serial("Live production E2E flows", () => {
     await expect(passwordInput).toHaveAttribute("type", "password");
 
     // Invalid login returns 401, clears password, and stays on /login
-    await usernameInput.fill(ADMIN_USERNAME);
-    await passwordInput.fill("wrong-password-123");
-    await expect(submitBtn).toBeEnabled();
-    const invalidResp = page.waitForResponse(
-      (res) =>
-        res.url().includes("/api/session") &&
-        res.request().method() === "POST" &&
-        res.status() === 401,
+    await errors.allowErrors(
+      [/status of 401/i, /Failed to load resource/i],
+      async () => {
+        await usernameInput.fill(ADMIN_USERNAME);
+        await passwordInput.fill("wrong-password-123");
+        await expect(submitBtn).toBeEnabled();
+        const invalidResp = page.waitForResponse(
+          (res) =>
+            res.url().includes("/api/session") &&
+            res.request().method() === "POST" &&
+            res.status() === 401,
+        );
+        await submitBtn.click();
+        await invalidResp;
+        await expect(page).toHaveURL(/\/login$/);
+        await expect(passwordInput).toHaveValue("");
+      },
     );
-    await submitBtn.click();
-    await invalidResp;
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(passwordInput).toHaveValue("");
 
     // Valid login succeeds
     await usernameInput.fill(ADMIN_USERNAME);
@@ -108,7 +114,7 @@ test.describe.serial("Live production E2E flows", () => {
     errors.assertClean();
   });
 
-  test("clients CRUD (WireGuard + SOCKS5), StatStrip search isolation, QR/config dialogs, edit and delete", async ({
+  test("clients CRUD (WireGuard + SOCKS5), StatStrip search isolation, height stability, R1 loopback guard, QR/config dialogs, edit and delete", async ({
     page,
   }) => {
     const errors = attachErrorGate(page);
@@ -166,6 +172,45 @@ test.describe.serial("Live production E2E flows", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText(s5Name, { exact: true })).toBeVisible();
 
+    // R1 verification: server rejects loopback serverPublicIpV4 / localhost domain, and config avoids 127.0.0.1 target
+    const ifaceGetRes = await page.request.get(`${BASE_URL}/api/admin/interface`);
+    expect(ifaceGetRes.status()).toBe(200);
+    const ifaceData = (await ifaceGetRes.json()) as Record<string, unknown>;
+    const loopbackIpRes = await page.request.post(
+      `${BASE_URL}/api/admin/interface`,
+      {
+        data: { ...ifaceData, serverPublicIpV4: "127.0.0.1" },
+      },
+    );
+    expect(loopbackIpRes.status()).toBe(400);
+    const localhostDomainRes = await page.request.post(
+      `${BASE_URL}/api/admin/interface`,
+      {
+        data: { ...ifaceData, serverPublicDomain: "localhost" },
+      },
+    );
+    expect(localhostDomainRes.status()).toBe(400);
+
+    // Backend ?filter= API endpoint remains functional for direct callers
+    const apiFilteredRes = await page.request.get(
+      `${BASE_URL}/api/client?filter=${encodeURIComponent(wgName)}`,
+    );
+    expect(apiFilteredRes.status()).toBe(200);
+    const apiFiltered = (await apiFilteredRes.json()) as Array<{
+      id: number;
+      name: string;
+    }>;
+    expect(apiFiltered.map((c) => c.name)).toContain(wgName);
+    expect(apiFiltered.map((c) => c.name)).not.toContain(s5Name);
+
+    const wgConfigRes = await page.request.get(
+      `${BASE_URL}/api/client/${apiFiltered[0]!.id}/config`,
+    );
+    expect(wgConfigRes.status()).toBe(200);
+    const wgConfigText = await wgConfigRes.text();
+    expect(wgConfigText).toContain("[Interface]");
+    expect(wgConfigText).not.toMatch(/^target\s*=\s*127\./m);
+
     // StatStrip shows total >= 2 and WG/S5 breakdown
     const summarySection = page.locator("main > section").first();
     await expect(summarySection).toContainText(/WG \d+\/\d+ · S5 \d+\/\d+/);
@@ -175,23 +220,48 @@ test.describe.serial("Live production E2E flows", () => {
     const boxBeforeSearch = await summarySection.boundingBox();
     expect(Number(totalBeforeSearch)).toBeGreaterThanOrEqual(2);
 
-    // Search uses ?filter= and isolates StatStrip total & height (zero CLS)
+    // Track real layout shifts during search & verify single-request budget (R3, R4)
+    await page.evaluate(() => {
+      (window as unknown as { __e2eCls?: number }).__e2eCls = 0;
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const shift = entry as PerformanceEntry & {
+            value?: number;
+            hadRecentInput?: boolean;
+          };
+          if (!shift.hadRecentInput && typeof shift.value === "number") {
+            (window as unknown as { __e2eCls: number }).__e2eCls += shift.value;
+          }
+        }
+      });
+      try {
+        observer.observe({ type: "layout-shift", buffered: false });
+      } catch {
+        // layout-shift unsupported in some engines
+      }
+    });
+
+    const filterRequestsDuringSearch: string[] = [];
+    const onReq = (req: { url: () => string }) => {
+      const u = new URL(req.url());
+      if (u.pathname === "/api/client" && u.searchParams.has("filter")) {
+        filterRequestsDuringSearch.push(req.url());
+      }
+    };
+    page.on("request", onReq);
+
     const searchInput = page.locator('input[placeholder*="Search" i]');
-    const filterRespPromise = page.waitForResponse(
-      (res) =>
-        res.url().includes("/api/client") &&
-        new URL(res.url()).searchParams.get("filter") === wgName &&
-        res.status() === 200,
-    );
     await searchInput.fill(wgName);
-    await filterRespPromise;
 
     await expect(page.getByText(s5Name, { exact: true })).toBeHidden();
     await expect(page.getByText(wgName, { exact: true })).toBeVisible();
     await expect(
       page.locator("h2 .hr-pill", { hasText: `1 / ${totalBeforeSearch}` }),
     ).toBeVisible();
+    page.off("request", onReq);
+    expect(filterRequestsDuringSearch).toEqual([]);
 
+    // Summary total & height stability during search
     const totalDuringSearch = (
       await summarySection.locator(".font-mono.text-2xl").first().innerText()
     ).trim();
@@ -200,6 +270,10 @@ test.describe.serial("Live production E2E flows", () => {
     expect(
       Math.abs((boxDuringSearch?.height ?? 0) - (boxBeforeSearch?.height ?? 0)),
     ).toBeLessThanOrEqual(1);
+    const measuredCls = await page.evaluate(
+      () => (window as unknown as { __e2eCls?: number }).__e2eCls ?? 0,
+    );
+    expect(measuredCls).toBeLessThan(0.05);
 
     // Clear search restores full list
     await page.getByRole("button", { name: /clear search/i }).click();
@@ -249,7 +323,7 @@ test.describe.serial("Live production E2E flows", () => {
       "false",
     );
 
-    // Open client edit page: verify Disabled badge (not Enabled!), view config, delete client
+    // Open client edit page: verify Disabled badge, view config, delete client
     await wgRowAfterReload
       .getByRole("link", { name: wgName, exact: true })
       .click();
@@ -390,69 +464,203 @@ test.describe.serial("Live production E2E flows", () => {
     errors.assertClean();
   });
 
-  test("real server-side RBAC for non-admin client user", async ({
+  test("real server-side RBAC, ownership mutations, TOTP round-trip, and same-tab account switch isolation (R2 & R5)", async ({
     browser,
   }) => {
     test.skip(
       !CLIENT_USERNAME,
-      "E2E_CLIENT_USERNAME is not set — skipping live server-side RBAC test",
+      "E2E_CLIENT_USERNAME is not set — skipping live server-side RBAC & same-tab isolation test",
     );
 
+    // 1. Seed an admin-owned client
     const adminCtx = await browser.newContext({ ignoreHTTPSErrors: true });
     const adminPage = await adminCtx.newPage();
-    await loginAsAdmin(adminPage);
-    const created = await adminPage.request.post(`${BASE_URL}/api/client`, {
-      data: { name: "e2e-admin-private", expiresAt: null, presetId: null },
-    });
-    expect(created.ok()).toBeTruthy();
-    await adminCtx.close();
-
-    const clientCtx = await browser.newContext({ ignoreHTTPSErrors: true });
-    const clientPage = await clientCtx.newPage();
-    const errors = attachErrorGate(clientPage);
+    let adminClientId = 0;
     try {
-      await setLocaleCookie(clientPage, "en", BASE_URL);
-      await loginAs(clientPage, CLIENT_USERNAME, CLIENT_PASSWORD, BASE_URL);
+      await loginAsAdmin(adminPage);
+      const created = await adminPage.request.post(`${BASE_URL}/api/client`, {
+        data: { name: "e2e-admin-private", expiresAt: null, presetId: null },
+      });
+      expect(created.ok()).toBeTruthy();
+      const all = (await (
+        await adminPage.request.get(`${BASE_URL}/api/client`)
+      ).json()) as Array<{ id: number; name: string }>;
+      adminClientId =
+        all.find((c) => c.name === "e2e-admin-private")?.id ?? 0;
+      expect(adminClientId).toBeGreaterThan(0);
+    } finally {
+      await adminCtx.close();
+    }
 
-      // Server API must reject admin endpoints with 403
-      const adminGeneralRes = await clientPage.request.get(
-        `${BASE_URL}/api/admin/general`,
-      );
-      expect(adminGeneralRes.status()).toBe(403);
+    // 2. Single-tab account switch isolation (R2): Admin -> Logout -> Viewer (delayed + failed first /api/client)
+    const sharedCtx = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await sharedCtx.newPage();
+    const errors = attachErrorGate(page);
+    try {
+      await setLocaleCookie(page, "en", BASE_URL);
+      await loginAsAdmin(page);
+      await expect(
+        page.getByText("e2e-admin-private", { exact: true }),
+      ).toBeVisible();
 
-      const adminInterfaceRes = await clientPage.request.get(
-        `${BASE_URL}/api/admin/interface`,
-      );
-      expect(adminInterfaceRes.status()).toBe(403);
+      // Logout via SPA in the same tab
+      await page.getByRole("button", { name: /logout/i }).first().click();
+      await expect(page).toHaveURL(/\/login$/);
+
+      // Delay viewer's first /api/client request to verify admin data never flashes during loading
+      let releaseFirstClientFetch!: () => void;
+      const firstFetchGate = new Promise<void>((resolve) => {
+        releaseFirstClientFetch = resolve;
+      });
+      let interceptedFirst = false;
+
+      await page.route("**/api/client**", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname === "/api/client" && !interceptedFirst) {
+          interceptedFirst = true;
+          await firstFetchGate;
+        }
+        await route.continue();
+      });
+
+      await page.locator("#login-username").fill(CLIENT_USERNAME);
+      await page.locator("#login-password").fill(CLIENT_PASSWORD);
+      await page.locator('button[type="submit"]').click();
+      await expect(page).toHaveURL(BASE_ROOT_RE, { timeout: 25_000 });
+
+      // While viewer's first /api/client is still in flight, admin's client MUST NOT appear
+      await expect.poll(() => interceptedFirst, { timeout: 10_000 }).toBe(true);
+      await expect(page.getByText("e2e-admin-private")).toHaveCount(0);
+      await expect(page.getByText("Loading...")).toBeVisible();
+
+      releaseFirstClientFetch();
+      await page.unroute("**/api/client**");
+
+      // After viewer's fetch finishes, admin's client still must not appear
+      await expect(page.locator('nav a[href="/admin"]')).toHaveCount(0);
+      await expect(page.locator('nav a[href="/"]')).toBeVisible();
+      await expect(page.locator('nav a[href="/me"]')).toBeVisible();
+      await expect(page.getByText("e2e-admin-private")).toHaveCount(0);
+
+      // 3. Server-side RBAC + ownership mutation checks (R5)
+      expect(
+        (await page.request.get(`${BASE_URL}/api/admin/general`)).status(),
+      ).toBe(403);
+      expect(
+        (await page.request.get(`${BASE_URL}/api/admin/interface`)).status(),
+      ).toBe(403);
+      expect(
+        (
+          await page.request.post(
+            `${BASE_URL}/api/client/${adminClientId}/disable`,
+          )
+        ).status(),
+      ).toBe(403);
+      expect(
+        (
+          await page.request.delete(`${BASE_URL}/api/client/${adminClientId}`)
+        ).status(),
+      ).toBe(403);
+      expect(
+        (
+          await page.request.get(
+            `${BASE_URL}/api/client/${adminClientId}/config`,
+          )
+        ).status(),
+      ).toBe(403);
+      expect(
+        (
+          await page.request.post(
+            `${BASE_URL}/api/client/${adminClientId}/generateInstallLink`,
+          )
+        ).status(),
+      ).toBe(403);
 
       // Server /api/client must not leak admin's clients
-      const clientListRes = await clientPage.request.get(
-        `${BASE_URL}/api/client`,
-      );
+      const clientListRes = await page.request.get(`${BASE_URL}/api/client`);
       expect(clientListRes.status()).toBe(200);
-      const clientList = (await clientListRes.json()) as Array<{
-        name: string;
-      }>;
+      const clientList = (await clientListRes.json()) as Array<{ name: string }>;
       expect(clientList.map((c) => c.name)).not.toContain("e2e-admin-private");
 
-      // UI hides Admin navigation link and does not show admin's client
-      await expect(clientPage.locator('nav a[href="/admin"]')).toHaveCount(0);
-      await expect(clientPage.locator('nav a[href="/"]')).toBeVisible();
-      await expect(clientPage.locator('nav a[href="/me"]')).toBeVisible();
-      await expect(clientPage.getByText("e2e-admin-private")).toHaveCount(0);
+      // 4. Full TOTP 2FA round-trip on viewer account (enable -> login with TOTP -> disable, R5)
+      await page.locator('nav a[href="/me"]').click();
+      await expect(page).toHaveURL(/\/me$/);
+      await page.getByRole("button", { name: /enable two[- ]factor/i }).click();
+      const totpKeyEl = page.locator('[id="2fakey"]');
+      await expect(totpKeyEl).toBeVisible();
+      const totpSecret = (await totpKeyEl.innerText()).trim();
+      expect(totpSecret.length).toBeGreaterThanOrEqual(16);
+
+      await page.locator('[id="2facode"]').fill(generateTotpCode(totpSecret));
+      await page.getByRole("button", { name: /enable two[- ]factor/i }).click();
+      await expect(page.locator('[id="2fapassword"]')).toBeVisible({
+        timeout: 15_000,
+      });
+
+      // Logout and sign back in with TOTP required
+      await page.getByRole("button", { name: /logout/i }).first().click();
+      await expect(page).toHaveURL(/\/login$/);
+
+      await page.locator("#login-username").fill(CLIENT_USERNAME);
+      await page.locator("#login-password").fill(CLIENT_PASSWORD);
+      await page.locator('button[type="submit"]').click();
+      await expect(page.locator("#login-totp")).toBeVisible({ timeout: 10_000 });
+
+      await page.locator("#login-password").fill(CLIENT_PASSWORD);
+      await page.locator("#login-totp").fill(generateTotpCode(totpSecret));
+      await page.locator('button[type="submit"]').click();
+      await expect(page).toHaveURL(BASE_ROOT_RE, { timeout: 25_000 });
+
+      // Cleanly disable 2FA on viewer account
+      await page.locator('nav a[href="/me"]').click();
+      await expect(page).toHaveURL(/\/me$/);
+      await page.locator('[id="2fapassword"]').fill(CLIENT_PASSWORD);
+      await page.getByRole("button", { name: /disable two[- ]factor/i }).click();
+      await expect(
+        page.getByRole("button", { name: /enable two[- ]factor/i }),
+      ).toBeVisible({ timeout: 15_000 });
+
+      // 5. Same-tab failure check: Logout -> fail first /api/client on re-login -> error UI, zero stale leak (R2 + D4)
+      await page.getByRole("button", { name: /logout/i }).first().click();
+      await expect(page).toHaveURL(/\/login$/);
+      await errors.allowErrors(
+        [/status of 500/i, /Failed to load resource/i],
+        async () => {
+          await page.route("**/api/client**", async (route) => {
+            const url = new URL(route.request().url());
+            if (url.pathname === "/api/client") {
+              await route.fulfill({
+                status: 500,
+                contentType: "application/json",
+                body: JSON.stringify({ message: "Simulated login fetch error" }),
+              });
+              return;
+            }
+            await route.continue();
+          });
+          await page.locator("#login-username").fill(CLIENT_USERNAME);
+          await page.locator("#login-password").fill(CLIENT_PASSWORD);
+          await page.locator('button[type="submit"]').click();
+          await expect(page).toHaveURL(BASE_ROOT_RE, { timeout: 25_000 });
+          await expect(page.locator('[role="alert"]')).toBeVisible();
+          await expect(page.getByText("e2e-admin-private")).toHaveCount(0);
+          await page.unroute("**/api/client**");
+        },
+        { allow5xx: true },
+      );
 
       errors.assertClean();
 
-      // Direct navigation to /admin is blocked by upstream auth middleware (abortNavigation)
-      const adminNavResp = await clientPage.goto(`${BASE_URL}/admin/general`, {
+      // 6. Direct navigation to /admin is blocked by upstream auth middleware
+      const adminNavResp = await page.goto(`${BASE_URL}/admin/general`, {
         waitUntil: "domcontentloaded",
       });
       expect(adminNavResp?.status() ?? 0).toBeGreaterThanOrEqual(400);
       await expect(
-        clientPage.locator('nav[aria-label="Admin sections"]'),
+        page.locator('nav[aria-label="Admin sections"]'),
       ).toHaveCount(0);
     } finally {
-      await clientCtx.close();
+      await sharedCtx.close();
     }
   });
 });

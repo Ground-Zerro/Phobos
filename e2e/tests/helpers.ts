@@ -1,6 +1,35 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import { createHmac } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+
+export function generateTotpCode(base32Secret: string, nowMs = Date.now()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const cleaned = base32Secret.toUpperCase().replace(/[^A-Z2-7]/g, "");
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (const ch of cleaned) {
+    value = (value << 5) | alphabet.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  const counter = BigInt(Math.floor(nowMs / 1000 / 30));
+  const counterBuf = Buffer.alloc(8);
+  counterBuf.writeBigUInt64BE(counter);
+  const hmac = createHmac("sha1", Buffer.from(bytes)).update(counterBuf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const code =
+    (((hmac[offset] & 0x7f) << 24) |
+      ((hmac[offset + 1] & 0xff) << 16) |
+      ((hmac[offset + 2] & 0xff) << 8) |
+      (hmac[offset + 3] & 0xff)) %
+    1_000_000;
+  return String(code).padStart(6, "0");
+}
 
 export const BASE_URL =
   process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:51831";
@@ -22,6 +51,11 @@ export interface ErrorGate {
   pageErrors: string[];
   consoleErrors: string[];
   serverErrors: string[];
+  allowErrors: <T>(
+    patterns: RegExp[],
+    fn: () => Promise<T>,
+    options?: { allow5xx?: boolean }
+  ) => Promise<T>;
   assertClean: () => void;
   reset: () => void;
 }
@@ -30,6 +64,8 @@ export function attachErrorGate(page: Page): ErrorGate {
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
   const serverErrors: string[] = [];
+  const allowedConsolePatterns: RegExp[] = [];
+  let allow5xxCount = 0;
 
   page.on("pageerror", (err) => {
     const msg = err.message || String(err);
@@ -41,28 +77,24 @@ export function attachErrorGate(page: Page): ErrorGate {
   page.on("console", (msg) => {
     if (msg.type() === "error") {
       const text = msg.text();
+      const locUrl = msg.location().url || "";
+      const isExpectedSessionProbe401 =
+        (text.includes("status of 401") ||
+          text.includes("the server responded with a status of 401")) &&
+        locUrl.includes("/api/session");
       if (
-        text.includes("status of 401") ||
-        text.includes("status of 403") ||
+        isExpectedSessionProbe401 ||
         text.includes("due to access control checks") ||
-        text.includes(
-          'FetchError: [GET] "/api/client": <no response> Load failed',
-        ) ||
-        text.includes(
-          "Failed to load resource: the server responded with a status of 401",
-        ) ||
-        text.includes(
-          "Failed to load resource: the server responded with a status of 403",
-        )
+        allowedConsolePatterns.some((pattern) => pattern.test(text))
       ) {
         return;
       }
-      consoleErrors.push(text);
+      consoleErrors.push(locUrl ? `${text} (${locUrl})` : text);
     }
   });
 
   page.on("response", (res) => {
-    if (res.status() >= 500) {
+    if (res.status() >= 500 && allow5xxCount === 0) {
       serverErrors.push(`${res.status()} ${res.url()}`);
     }
   });
@@ -71,6 +103,23 @@ export function attachErrorGate(page: Page): ErrorGate {
     pageErrors,
     consoleErrors,
     serverErrors,
+    async allowErrors<T>(
+      patterns: RegExp[],
+      fn: () => Promise<T>,
+      options?: { allow5xx?: boolean },
+    ): Promise<T> {
+      allowedConsolePatterns.push(...patterns);
+      if (options?.allow5xx) allow5xxCount++;
+      try {
+        return await fn();
+      } finally {
+        for (const pattern of patterns) {
+          const idx = allowedConsolePatterns.indexOf(pattern);
+          if (idx !== -1) allowedConsolePatterns.splice(idx, 1);
+        }
+        if (options?.allow5xx) allow5xxCount--;
+      }
+    },
     reset() {
       pageErrors.length = 0;
       consoleErrors.length = 0;

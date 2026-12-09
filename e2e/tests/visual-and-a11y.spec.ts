@@ -14,7 +14,7 @@ import {
 } from "./helpers";
 
 test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () => {
-  test("compiled Tailwind opacity tokens, mobile sticky nav (14px root), RX/TX math, filter param & charts", async ({
+  test("compiled Tailwind opacity tokens, mobile sticky nav (14px root), time-normalized RX/TX math, null-gap safety, single-request search & charts", async ({
     page,
   }) => {
     const errors = attachErrorGate(page);
@@ -22,7 +22,9 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await loginAsAdmin(page);
 
     let pollTick = 0;
-    const filterCalls: string[] = [];
+    let totalClientRequests = 0;
+    const filterParamCalls: string[] = [];
+    let expireHandshakes = false;
     const baseClients = buildDeterministicClients(new Date().toISOString());
 
     await page.route("**/api/client**", async (route) => {
@@ -31,36 +33,49 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
         await route.continue();
         return;
       }
+      totalClientRequests++;
+      pollTick++;
       const filter = (url.searchParams.get("filter") || "").trim();
       if (filter) {
-        filterCalls.push(filter);
-      } else {
-        pollTick++;
+        filterParamCalls.push(filter);
       }
 
-      // Tick 1: baseline totals (500 MB + 80 MB = 580 MB download; 100 MB + 20 MB = 120 MB upload)
-      // Tick 2+: +300 B/s download (+250 WG + 50 S5), +100 B/s upload (+75 WG + 25 S5)
-      // Small per-tick increment keeps displayed MB totals exact (580 MB / 120 MB) across ticks
-      const step = Math.max(0, pollTick - 1);
-      const payload = baseClients
-        .map((c) => {
-          if (!c.enabled) return c;
-          const isWg = c.preset.mode === "WIREGUARD";
+      const staleIso = new Date(Date.now() - 4 * 60 * 1000).toISOString();
+      const payload = baseClients.map((c) => {
+        const base = expireHandshakes
+          ? { ...c, latestHandshakeAt: staleIso }
+          : c;
+        if (!c.enabled) return base;
+        const isWg = c.preset.mode === "WIREGUARD";
+
+        // Tick 1: baseline totals (500 MB + 80 MB = 580 MB down; 100 MB + 20 MB = 120 MB up)
+        if (pollTick === 1) {
+          return base;
+        }
+        // Tick 2: +3000 B down (+2500 WG + 500 S5), +1000 B up (+750 WG + 250 S5)
+        if (pollTick === 2) {
           return {
-            ...c,
-            transferTx: c.transferTx + step * (isWg ? 250 : 50),
-            transferRx: c.transferRx + step * (isWg ? 75 : 25),
+            ...base,
+            transferTx: c.transferTx + (isWg ? 2500 : 500),
+            transferRx: c.transferRx + (isWg ? 750 : 250),
           };
-        })
-        .filter((c) => {
-          if (!filter) return true;
-          const f = filter.toLowerCase();
-          return (
-            c.name.toLowerCase().includes(f) ||
-            c.ipv4Address.toLowerCase().includes(f) ||
-            c.ipv6Address.toLowerCase().includes(f)
-          );
-        });
+        }
+        // Tick 3 (D2): WG counters temporarily missing (null)
+        if (pollTick === 3 && isWg) {
+          return {
+            ...base,
+            transferTx: null,
+            transferRx: null,
+          };
+        }
+        // Tick 4+ (D2): WG counters recover with +100 B over Tick 2 (must NEVER spike to 500 MB/s)
+        const extraTicks = Math.max(0, pollTick - 3);
+        return {
+          ...base,
+          transferTx: c.transferTx + (isWg ? 2500 + extraTicks * 100 : 500),
+          transferRx: c.transferRx + (isWg ? 750 + extraTicks * 40 : 250),
+        };
+      });
 
       await route.fulfill({
         status: 200,
@@ -74,26 +89,32 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       page.getByText("client_with_very_long_32char_nam", { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Wait for 2nd poll tick so rates become non-zero (300 B/s down, 100 B/s up)
     const summarySection = page.locator("main > section").first();
-    await expect(summarySection).toContainText("300 B/s", { timeout: 10_000 });
-    await expect(summarySection).toContainText("100 B/s");
+    const statCards = summarySection.locator("> div");
+
+    // Wait for tick 2 so time-normalized rates become non-zero (KB/s range, not 0 B/s)
+    await expect(statCards.nth(2)).toContainText(/KB\/s/, { timeout: 10_000 });
+    await expect(statCards.nth(3)).toContainText(/(?:B|KB)\/s/);
+    await expect(statCards.nth(3)).not.toContainText("0 B/s");
+
+    // Wait through tick 3 (null gap) and tick 4 (recovery) — rate must stay in B/s or low KB/s, NEVER MB/s spike (D2)
+    await expect.poll(() => pollTick, { timeout: 10_000 }).toBeGreaterThanOrEqual(4);
+    await expect(statCards.nth(2)).not.toContainText("MB/s");
+    await expect(statCards.nth(3)).not.toContainText("MB/s");
 
     // 1. Exact numerical StatStrip assertions:
     // Total=3, Enabled=2/3, Online=2 (disabled-stale-peer excluded), WG 1/2 · S5 1/1
     // Download = 580 MB (500 + 80), Upload = 120 MB (100 + 20)
-    const statCards = summarySection.locator("> div");
     await expect(statCards.nth(0)).toContainText("3");
     await expect(statCards.nth(0)).toContainText("2/3");
     await expect(statCards.nth(1)).toContainText("2");
     await expect(statCards.nth(1)).toContainText("WG 1/2 · S5 1/1");
+    await expect(statCards.nth(1)).toHaveAttribute("title", /3 minutes/i);
     await expect(statCards.nth(2)).toContainText("Download");
     await expect(statCards.nth(2)).not.toContainText("Download:");
-    await expect(statCards.nth(2)).toContainText("300 B/s");
     await expect(statCards.nth(2)).toContainText("580 MB");
     await expect(statCards.nth(3)).toContainText("Upload");
     await expect(statCards.nth(3)).not.toContainText("Upload:");
-    await expect(statCards.nth(3)).toContainText("100 B/s");
     await expect(statCards.nth(3)).toContainText("120 MB");
 
     // Per-client RX/TX direction on the first card (500 MB download, 100 MB upload)
@@ -101,8 +122,8 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect(firstRow).toContainText("500 MB");
     await expect(firstRow).toContainText("100 MB");
 
-    // 2. Search uses ?filter= without duplicate bursts and keeps StatStrip total unchanged
-    filterCalls.length = 0;
+    // 2. Single-request search (R3) & filter visibility across route return (D3)
+    const requestsBeforeSearch = totalClientRequests;
     const searchInput = page.locator('input[placeholder*="Search" i]');
     await searchInput.fill("socks5");
     await expect(
@@ -111,8 +132,21 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect(
       page.getByText("socks5-proxy-peer", { exact: true }),
     ).toBeVisible();
-    expect(filterCalls[0]).toBe("socks5");
+    // Derived from canonical snapshot: zero ?filter= requests and no extra burst
+    expect(filterParamCalls).toEqual([]);
+    expect(totalClientRequests - requestsBeforeSearch).toBeLessThanOrEqual(1);
     await expect(statCards.nth(0)).toContainText("3");
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "1 / 3" }),
+    ).toBeVisible();
+
+    // Navigate away to /me and return to / via SPA nav: filter input & clear button stay visible (D3)
+    await page.locator('nav a[href="/me"]').click();
+    await expect(page).toHaveURL(/\/me$/);
+    await page.locator('nav a[href="/"]').click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(searchInput).toHaveValue("socks5");
+    await expect(page.getByRole("button", { name: /clear search/i })).toBeVisible();
     await expect(
       page.locator("h2 .hr-pill", { hasText: "1 / 3" }),
     ).toBeVisible();
@@ -122,7 +156,14 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       page.getByText("client_with_very_long_32char_nam", { exact: true }),
     ).toBeVisible();
 
-    // 3. Compiled Tailwind opacity modifiers in real computed styles
+    // 3. Online window expiration (> 3 min transitions Online -> Offline, R5/S3)
+    expireHandshakes = true;
+    await expect(statCards.nth(1)).toContainText("Offline", { timeout: 6000 });
+    await expect(statCards.nth(1)).toContainText("WG 0/2 · S5 0/1");
+    expireHandshakes = false;
+    await expect(statCards.nth(1)).toContainText("Online", { timeout: 6000 });
+
+    // 4. Compiled Tailwind opacity modifiers in real computed styles
     const headerBg = await page
       .locator("header")
       .evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -143,14 +184,14 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       "Offline dot bg-ink-4/70 must be visibly filled",
     ).not.toBe("rgba(0, 0, 0, 0)");
 
-    // 4. Charts visibility on desktop (sm:h-14 = 3.5rem = 49px at 14px root)
+    // 5. Charts visibility on desktop (sm:h-14 = 3.5rem = 49px at 14px root)
     await page.getByRole("button", { name: /charts/i }).click();
     const chartContainer = page.locator(".h-24.sm\\:h-14").first();
     await expect(chartContainer).toBeVisible();
     const desktopChartBox = await chartContainer.boundingBox();
     expect(desktopChartBox?.height ?? 0).toBeGreaterThanOrEqual(48);
 
-    // 5. Mobile 375x812: root font-size is 14px -> h-16 === top-16 === 56px
+    // 6. Mobile 375x812: root font-size is 14px -> h-16 === top-16 === 56px
     await page.setViewportSize({ width: 375, height: 812 });
     const navAlignment = await page.evaluate(() => {
       const rootFontSize = parseFloat(
@@ -181,7 +222,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await page.setViewportSize({ width: 768, height: 1024 });
     await assertNoHorizontalOverflow(page);
 
-    // 6. Interactive semantics: zero nested role="button", all visible buttons named
+    // 7. Interactive semantics: zero nested role="button", all visible buttons named
     const semanticViolations = await page.evaluate(() => {
       const nested = document.querySelectorAll(
         'a [role="button"], button [role="button"]',
@@ -210,7 +251,199 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     errors.assertClean();
   });
 
-  test("WCAG AA contrast (>= 4.5:1) in light and dark themes", async ({
+  test("audit regressions: D4 error/stale/401 recovery, D5 64-char preset at 320px, D6 mobile menu a11y + keyboard, D7 reduced motion", async ({
+    page,
+  }) => {
+    const errors = attachErrorGate(page);
+    await setLocaleCookie(page, "en", BASE_URL);
+    await loginAsAdmin(page);
+
+    const longPresetName = "W".repeat(64);
+    const clients = buildDeterministicClients(new Date().toISOString());
+    clients[0].preset = {
+      id: 99,
+      name: longPresetName,
+      mode: "WIREGUARD",
+      isDefault: false,
+    };
+
+    let mode: "fail-500" | "ok" | "fail-503" | "fail-401" = "fail-500";
+    let okTicks = 0;
+
+    await page.route("**/api/client**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== "/api/client") {
+        await route.continue();
+        return;
+      }
+      if (mode === "fail-500") {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "Simulated initial error" }),
+        });
+        return;
+      }
+      if (mode === "fail-503") {
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "Simulated backend outage" }),
+        });
+        return;
+      }
+      if (mode === "fail-401") {
+        await route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "Session expired" }),
+        });
+        return;
+      }
+
+      okTicks++;
+      const payload = clients.map((c, idx) =>
+        idx === 0
+          ? {
+              ...c,
+              transferTx: c.transferTx + okTicks * 2000,
+              transferRx: c.transferRx + okTicks * 500,
+            }
+          : c,
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    // D4.1: Initial load fails -> shows error alert with Retry (never stuck in Loading...)
+    await errors.allowErrors(
+      [/status of 500/i, /Failed to load resource/i],
+      async () => {
+        await gotoHydrated(page, `${BASE_URL}/`);
+        const alert = page.locator('[role="alert"]');
+        await expect(alert).toBeVisible();
+        await expect(alert).toContainText(/failed to load clients/i);
+        await expect(page.getByText("Loading...")).toHaveCount(0);
+
+        // Recover via Retry button
+        mode = "ok";
+        await alert.getByRole("button", { name: /retry/i }).click();
+        await expect(
+          page.getByText("client_with_very_long_32char_nam", { exact: true }),
+        ).toBeVisible();
+      },
+      { allow5xx: true },
+    );
+
+    // D4.2: Subsequent poll fails -> keeps snapshot + displays stale warning with timestamp & Retry
+    await errors.allowErrors(
+      [/status of 503/i, /Failed to load resource/i],
+      async () => {
+        mode = "fail-503";
+        const staleBanner = page.locator('[role="status"]');
+        await expect(staleBanner).toBeVisible({ timeout: 6000 });
+        await expect(staleBanner).toContainText(/unable to refresh/i);
+        await expect(staleBanner).toContainText(/updated/i);
+        await expect(
+          page.getByText("client_with_very_long_32char_nam", { exact: true }),
+        ).toBeVisible();
+
+        mode = "ok";
+        await staleBanner.getByRole("button", { name: /retry/i }).click();
+        await expect(staleBanner).toBeHidden();
+      },
+      { allow5xx: true },
+    );
+
+    // D5: 64-char preset name at 320px viewport must stay inside its card row without clipping
+    await page.setViewportSize({ width: 320, height: 700 });
+    const firstRow = page.locator(".divide-y > div").first();
+    const presetBadge = firstRow.getByText(longPresetName, { exact: true });
+    await expect(presetBadge).toBeVisible();
+    const bounds = await Promise.all([
+      firstRow.boundingBox(),
+      presetBadge.boundingBox(),
+      presetBadge.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      })),
+    ]);
+    expect(bounds[0]).not.toBeNull();
+    expect(bounds[1]).not.toBeNull();
+    expect(bounds[1]!.x + bounds[1]!.width).toBeLessThanOrEqual(
+      bounds[0]!.x + bounds[0]!.width + 1,
+    );
+    expect(bounds[2].scrollWidth).toBeLessThanOrEqual(
+      bounds[2].clientWidth + 1,
+    );
+    await assertNoHorizontalOverflow(page);
+
+    // D6: Mobile 375px account menu button has localized accessible name (not initials) + keyboard nav
+    await page.setViewportSize({ width: 375, height: 812 });
+    const userMenuBtn = page.getByRole("button", {
+      name: /account menu:/i,
+    });
+    await expect(userMenuBtn).toBeVisible();
+    await expect(userMenuBtn.locator('[aria-hidden="true"]').first()).toBeVisible();
+
+    await userMenuBtn.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    const activeLabel = await page.evaluate(
+      () => document.activeElement?.getAttribute("aria-label") || "",
+    );
+    expect(activeLabel).toMatch(/account menu:/i);
+
+    // D7: prefers-reduced-motion: reduce disables ping, pulse, and dialog pop animations
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(() => okTicks, { timeout: 6000 }).toBeGreaterThanOrEqual(2);
+
+    const statusDotAnim = await page
+      .locator(".hr-status-dot-ok")
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName);
+    expect(statusDotAnim).toBe("none");
+
+    const pingAnimations = await page
+      .locator("[class*='motion-safe:animate-ping']")
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
+    expect(pingAnimations.length).toBeGreaterThan(0);
+    for (const anim of pingAnimations) {
+      expect(anim).toBe("none");
+    }
+
+    await page.getByRole("button", { name: /^new$/i }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const dialogAnim = await dialog.evaluate(
+      (el) => getComputedStyle(el).animationName,
+    );
+    expect(dialogAnim).toBe("none");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+
+    // D4.3: 401 session expiry clears store and redirects to /login
+    await errors.allowErrors(
+      [/status of 401/i, /Failed to load resource/i],
+      async () => {
+        mode = "fail-401";
+        await expect(page).toHaveURL(/\/login$/, { timeout: 6000 });
+      },
+    );
+
+    errors.assertClean();
+  });
+
+  test("WCAG AA contrast (>= 4.5:1) for key UI tokens in light and dark themes", async ({
     page,
   }) => {
     const errors = attachErrorGate(page);
@@ -247,11 +480,28 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     errors.assertClean();
   });
 
-  test("multi-locale integrity (ru, zh-CN, de) and mobile overflow", async ({
+  test("multi-locale integrity (ru, zh-CN, de), localized LastSeen (S3) and 320px overflow", async ({
     page,
   }) => {
     const errors = attachErrorGate(page);
     await loginAsAdmin(page);
+
+    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const seeded = buildDeterministicClients(fiveMinAgo);
+    await page.route("**/api/client**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== "/api/client") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(seeded),
+      });
+    });
+
+    await gotoHydrated(page, `${BASE_URL}/`);
 
     async function selectLanguage(optionName: string) {
       const trigger = page.locator('header button[role="combobox"]');
@@ -260,13 +510,14 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       await page.getByRole("option", { name: optionName, exact: true }).click();
     }
 
-    // Russian: 2FA Disabled = Отключено (not Офлайн), Скачано/Отправлено without colons
+    // Russian: 2FA Disabled = Отключено, Скачано/Отправлено without colons, localized LastSeen (мин)
     await selectLanguage("Русский");
     const summaryRu = page.locator("main > section").first();
     await expect(summaryRu).toContainText("Скачано");
     await expect(summaryRu).toContainText("Отправлено");
     await expect(summaryRu).not.toContainText("Скачано:");
     await expect(summaryRu).not.toContainText("Отправлено:");
+    await expect(page.locator(".divide-y > div").first()).toContainText(/мин/i);
 
     await page.locator('nav a[href="/me"]').click();
     await expect(page).toHaveURL(/\/me$/);
@@ -276,7 +527,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect(twoFaRu).toContainText("Отключено");
     await expect(twoFaRu).not.toContainText("Офлайн");
 
-    // Simplified Chinese: no fullwidth colon ： in StatStrip labels, 已禁用 on /me
+    // Simplified Chinese: no fullwidth colon ： in StatStrip labels, 已禁用 on /me, localized LastSeen (分钟前)
     await selectLanguage("简体中文");
     await expect(page.locator("main")).toContainText("已禁用");
     await page.locator('nav a[href="/"]').click();
@@ -285,11 +536,18 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect(summaryZh).toContainText("下载");
     await expect(summaryZh).toContainText("上传");
     await expect(summaryZh).not.toContainText("：");
+    await expect(page.locator(".divide-y > div").first()).toContainText("分钟前");
 
-    // German on narrow mobile 375x812: zero horizontal overflow
+    // German on narrow mobile 320x700 and 375x812: zero horizontal overflow + localized LastSeen
     await selectLanguage("Deutsch");
-    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.locator(".divide-y > div").first()).toContainText(
+      /Minuten/i,
+    );
+    await page.setViewportSize({ width: 320, height: 700 });
     await expect(page.locator("main")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
+    await page.setViewportSize({ width: 375, height: 812 });
     await assertNoHorizontalOverflow(page);
 
     await selectLanguage("English");
@@ -304,7 +562,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     // Fix browser clock so relative timestamps and copyright years are deterministic
     await page.clock.setFixedTime(FIXED_VISUAL_TIME);
 
-    // Freeze /api/information latestRelease for reproducible footer snapshots
+    // Freeze /api/information deterministically for reproducible footer snapshots (R6)
     await page.route("**/api/information", async (route) => {
       const res = await route.fetch();
       const json = await res.json();
