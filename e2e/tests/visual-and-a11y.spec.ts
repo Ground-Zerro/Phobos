@@ -725,4 +725,122 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await setThemeCookie(page, "light", BASE_URL);
     errors.assertClean();
   });
+
+  test("G1 & G2 regressions: pathological separated wildcards do not block main thread and legacy Unicode names match libSQL semantics", async ({
+    page,
+  }) => {
+    const errors = attachErrorGate(page);
+    await setLocaleCookie(page, "en", BASE_URL);
+    await loginAsAdmin(page);
+
+    const template = buildDeterministicClients(new Date().toISOString())[0];
+    const clients = [
+      // 10 clients with valid 32-char `a` names (each previously took ~900ms+ with backtracking RegExp)
+      ...Array.from({ length: 10 }, (_, idx) => ({
+        ...template,
+        id: 100 + idx,
+        name: idx === 0 ? "a".repeat(32) : `${"a".repeat(31)}${idx % 10}`,
+        ipv4Address: `10.8.1.${10 + idx}`,
+        ipv6Address: `fdcc:ad94::10${idx}`,
+        runtimeSampledAt: 1_700_000_000_000,
+      })),
+      {
+        ...template,
+        id: 201,
+        name: "Écho",
+        ipv4Address: "10.8.1.40",
+        ipv6Address: "fdcc:ad94::40",
+        runtimeSampledAt: 1_700_000_000_000,
+      },
+      {
+        ...template,
+        id: 202,
+        name: "A😀B",
+        ipv4Address: "10.8.1.50",
+        ipv6Address: "fdcc:ad94::50",
+        runtimeSampledAt: 1_700_000_000_000,
+      },
+    ];
+
+    await page.route("**/api/client**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== "/api/client") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(clients),
+      });
+    });
+
+    await gotoHydrated(page, `${BASE_URL}/`);
+    await expect(page.getByText("a".repeat(32), { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const searchInput = page.locator('input[placeholder*="Search" i]');
+
+    // G1: Measure synchronous input dispatch + Vue re-render + animation frame on pathological separated wildcards
+    const pathological = "a%".repeat(15) + "b";
+    const mainThreadMs = await searchInput.evaluate(
+      (el, query) =>
+        new Promise<number>((resolve) => {
+          const input = el as HTMLInputElement;
+          const started = performance.now();
+          input.value = query;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve(performance.now() - started);
+            });
+          });
+        }),
+      pathological,
+    );
+    expect(
+      mainThreadMs,
+      `Pathological SQL LIKE query blocked main thread for ${mainThreadMs.toFixed(1)}ms`,
+    ).toBeLessThan(500);
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "0 / 12" }),
+    ).toBeVisible();
+
+    // Positive match with separated wildcards
+    await searchInput.fill("a%".repeat(11));
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "10 / 12" }),
+    ).toBeVisible();
+
+    // G2: ASCII-only case folding on legacy Unicode name `Écho`
+    await searchInput.fill("écho");
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "0 / 12" }),
+    ).toBeVisible();
+    await searchInput.fill("Écho");
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "1 / 12" }),
+    ).toBeVisible();
+    await expect(page.getByText("Écho", { exact: true })).toBeVisible();
+
+    // G2: `_` matches a single Unicode code point (`😀` is 1 code point, 2 UTF-16 code units)
+    await searchInput.fill("A_B");
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "1 / 12" }),
+    ).toBeVisible();
+    await expect(page.getByText("A😀B", { exact: true })).toBeVisible();
+
+    await searchInput.fill("A__B");
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "0 / 12" }),
+    ).toBeVisible();
+
+    await searchInput.fill("a_b");
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: "1 / 12" }),
+    ).toBeVisible();
+
+    errors.assertClean();
+  });
 });

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick, ref, type Ref } from 'vue';
+import * as clientRuntime from '../../app/utils/clientRuntime';
 import { useClientsStore, type WGClientReturn } from '../../app/stores/clients';
+
+vi.mock('../../app/utils/clientRuntime', { spy: true });
 
 type Deferred<T> = {
   promise: Promise<T>;
@@ -498,5 +501,53 @@ describe('useClientsStore', () => {
     await pending;
     expect(store.clients).toBeNull();
     expect(store.summaryClients).toBeNull();
+  });
+
+  test('G1 & G2: compiles SQL LIKE pattern once per query change and handles pathological & Unicode filters across refreshes', async () => {
+    const store = useClientsStore();
+    const compileSpy = vi.mocked(clientRuntime.compileSqlLikePattern);
+    compileSpy.mockClear();
+
+    const dataset = [
+      makeDto({ id: 1, name: 'a'.repeat(32) }),
+      makeDto({ id: 2, name: 'Écho' }),
+      makeDto({ id: 3, name: 'A😀B' }),
+    ];
+
+    fetchMock.mockResolvedValueOnce(dataset);
+    await store.refresh();
+    expect(store.clients?.length).toBe(3);
+
+    // Pathological separated wildcards: compiles once, stays fast across polling refreshes and sort toggles
+    compileSpy.mockClear();
+    const pathological = 'a%'.repeat(11) + 'b';
+    store.setSearchQuery(pathological);
+    expect(store.clients).toEqual([]);
+    expect(compileSpy).toHaveBeenCalledTimes(1);
+
+    // Subsequent polling refreshes and sort changes must NOT recompile the filter pattern
+    fetchMock.mockResolvedValueOnce(
+      dataset.map((c) => ({ ...c, runtimeSampledAt: 2000 }))
+    );
+    await store.refresh({ fromPolling: true });
+    expect(store.clients).toEqual([]);
+    sortClient.value = false;
+    expect(store.clients).toEqual([]);
+    expect(compileSpy).toHaveBeenCalledTimes(1);
+
+    // G2 Unicode parity via store: ASCII-only folding and code-point `_`
+    store.setSearchQuery('écho');
+    expect(store.clients).toEqual([]);
+    expect(compileSpy).toHaveBeenCalledTimes(2);
+
+    store.setSearchQuery('Écho');
+    expect(store.clients?.map((c) => c.name)).toEqual(['Écho']);
+    expect(compileSpy).toHaveBeenCalledTimes(3);
+
+    store.setSearchQuery('A_B');
+    expect(store.clients?.map((c) => c.name)).toEqual(['A😀B']);
+
+    store.setSearchQuery('A__B');
+    expect(store.clients).toEqual([]);
   });
 });

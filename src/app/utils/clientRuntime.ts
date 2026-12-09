@@ -46,7 +46,17 @@ export type SessionScopeUser = {
 
 export const TRANSFER_HISTORY_LENGTH = 50;
 
-const REGEX_ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
+const SQL_LIKE_ANY = -1;
+const SQL_LIKE_SINGLE = -2;
+
+export type CompiledSqlLikePattern = {
+  readonly tokens: Int32Array;
+  readonly matchAll: boolean;
+};
+
+function foldAsciiCodePoint(cp: number): number {
+  return cp >= 0x41 && cp <= 0x5a ? cp + 0x20 : cp;
+}
 
 function isValidCounter(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -235,47 +245,103 @@ export function advanceClientRuntime(
   return existing;
 }
 
-export function sqlLikePatternToRegExp(rawQuery: string): RegExp | null {
+export function compileSqlLikePattern(
+  rawQuery: string
+): CompiledSqlLikePattern | null {
   const query = rawQuery.trim();
   if (!query) {
     return null;
   }
-  let pattern = '';
-  let prevWildcard = false;
-  for (const ch of query) {
-    if (ch === '%') {
-      if (!prevWildcard) {
-        pattern += '[\\s\\S]*';
-        prevWildcard = true;
+
+  // Upstream SQL LIKE matches `%${query}%` over Unicode code points with
+  // ASCII-only case folding. Collapse adjacent `%` into a single wildcard.
+  const tokens: number[] = [SQL_LIKE_ANY];
+  for (let i = 0; i < query.length; ) {
+    const cp = query.codePointAt(i)!;
+    i += cp > 0xffff ? 2 : 1;
+    if (cp === 0x25) {
+      if (tokens[tokens.length - 1] !== SQL_LIKE_ANY) {
+        tokens.push(SQL_LIKE_ANY);
       }
-    } else if (ch === '_') {
-      pattern += '[\\s\\S]';
-      prevWildcard = false;
+    } else if (cp === 0x5f) {
+      tokens.push(SQL_LIKE_SINGLE);
     } else {
-      pattern += ch.replace(REGEX_ESCAPE_RE, '\\$&');
-      prevWildcard = false;
+      tokens.push(foldAsciiCodePoint(cp));
     }
   }
-  return new RegExp(pattern, 'i');
+  if (tokens[tokens.length - 1] !== SQL_LIKE_ANY) {
+    tokens.push(SQL_LIKE_ANY);
+  }
+
+  const compiled = Int32Array.from(tokens);
+  return {
+    tokens: compiled,
+    matchAll: compiled.length === 1 && compiled[0] === SQL_LIKE_ANY,
+  };
+}
+
+export function matchSqlLike(
+  value: string,
+  pattern: CompiledSqlLikePattern
+): boolean {
+  if (pattern.matchAll) {
+    return true;
+  }
+
+  const { tokens } = pattern;
+  const m = tokens.length;
+  const endsWithAny = tokens[m - 1] === SQL_LIKE_ANY;
+  // Two-row DP: O(n * m) time and O(m) auxiliary space, zero backtracking.
+  let prev = new Uint8Array(m + 1);
+  let curr = new Uint8Array(m + 1);
+
+  prev[0] = 1;
+  for (let j = 1; j <= m; j++) {
+    prev[j] = tokens[j - 1] === SQL_LIKE_ANY ? prev[j - 1]! : 0;
+  }
+
+  for (let i = 0; i < value.length; ) {
+    const cp = value.codePointAt(i)!;
+    i += cp > 0xffff ? 2 : 1;
+    const folded = foldAsciiCodePoint(cp);
+
+    curr[0] = 0;
+    for (let j = 1; j <= m; j++) {
+      const tok = tokens[j - 1]!;
+      if (tok === SQL_LIKE_ANY) {
+        curr[j] = (curr[j - 1]! | prev[j]!) & 1;
+      } else if (tok === SQL_LIKE_SINGLE || tok === folded) {
+        curr[j] = prev[j - 1]!;
+      } else {
+        curr[j] = 0;
+      }
+    }
+
+    const swap = prev;
+    prev = curr;
+    curr = swap;
+
+    if (endsWithAny && prev[m] === 1) {
+      return true;
+    }
+  }
+
+  return prev[m] === 1;
 }
 
 export function matchesClientFilter(
   client: ClientFilterTarget,
-  rawQuery: string | RegExp | null
+  query: string | CompiledSqlLikePattern | null
 ): boolean {
-  const regex =
-    rawQuery instanceof RegExp
-      ? rawQuery
-      : rawQuery
-        ? sqlLikePatternToRegExp(rawQuery)
-        : null;
-  if (!regex) {
+  const compiled =
+    typeof query === 'string' ? compileSqlLikePattern(query) : query;
+  if (!compiled) {
     return true;
   }
   return (
-    regex.test(client.name) ||
-    regex.test(client.ipv4Address) ||
-    regex.test(client.ipv6Address)
+    matchSqlLike(client.name, compiled) ||
+    matchSqlLike(client.ipv4Address, compiled) ||
+    matchSqlLike(client.ipv6Address, compiled)
   );
 }
 

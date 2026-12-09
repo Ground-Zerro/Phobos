@@ -3,7 +3,9 @@ import { describe, expect, test } from 'vitest';
 import {
   advanceClientRuntime,
   clientSeriesKey,
+  compileSqlLikePattern,
   computeCounterRate,
+  matchSqlLike,
   matchesClientFilter,
   sessionScopeKey,
   TRANSFER_HISTORY_LENGTH,
@@ -250,7 +252,7 @@ describe('advanceClientRuntime', () => {
   });
 });
 
-describe('matchesClientFilter SQL LIKE parity (F3)', () => {
+describe('matchesClientFilter SQL LIKE parity & complexity (F3, G1, G2)', () => {
   const rows = [
     {
       id: 1,
@@ -270,9 +272,45 @@ describe('matchesClientFilter SQL LIKE parity (F3)', () => {
       ipv4Address: '10x8x0x15',
       ipv6Address: 'fdcc:0000::2',
     },
+    {
+      id: 4,
+      name: 'Écho',
+      ipv4Address: '10.8.0.40',
+      ipv6Address: 'fdcc:ad94::40',
+    },
+    {
+      id: 5,
+      name: 'A😀B',
+      ipv4Address: '10.8.0.50',
+      ipv6Address: 'fdcc:ad94::50',
+    },
+    {
+      id: 6,
+      name: 'Привет-Дом',
+      ipv4Address: '10.8.0.60',
+      ipv6Address: 'fdcc:ad94::60',
+    },
+    {
+      id: 7,
+      name: 'Café_🚀_1',
+      ipv4Address: '10.8.0.70',
+      ipv6Address: 'fdcc:ad94::70',
+    },
+    {
+      id: 8,
+      name: 'e\u0301-decomposed',
+      ipv4Address: '10.8.0.80',
+      ipv6Address: 'fdcc:ad94::80',
+    },
+    {
+      id: 9,
+      name: 'a'.repeat(32),
+      ipv4Address: '10.8.0.90',
+      ipv6Address: 'fdcc:ad94::90',
+    },
   ];
 
-  test('matches real @libsql/client SQL LIKE semantics including % and _ wildcards', async () => {
+  test('differential parity with real @libsql/client across ASCII, legacy Unicode, code points, and separated wildcards (F3, G2)', async () => {
     const db = createClient({ url: ':memory:' });
     await db.execute(
       'CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT, ipv4 TEXT, ipv6 TEXT)'
@@ -285,6 +323,7 @@ describe('matchesClientFilter SQL LIKE parity (F3)', () => {
     }
 
     const queries = [
+      // Original F3 ASCII & IPv6 cases
       'Laptop%Office',
       '10.8._.15',
       '%',
@@ -295,6 +334,37 @@ describe('matchesClientFilter SQL LIKE parity (F3)', () => {
       '%%%%Office',
       'alpha.beta',
       'nonexistent',
+      // G2: ASCII-only case folding & Unicode code-point semantics on legacy names
+      'écho',
+      'Écho',
+      'ÉCHO',
+      'A_B',
+      'A__B',
+      'a_b',
+      '😀',
+      'привет',
+      'Привет',
+      'ПРИВЕТ',
+      'café_%_1',
+      'cafÉ',
+      'Café___1',
+      'E_',
+      'E__decomposed',
+      'E___decomposed',
+      // Regex metacharacters treated literally
+      '[a-z]',
+      '(office)',
+      'a+b',
+      '^Laptop',
+      '15$',
+      'a\\b',
+      // G1: Separated wildcard patterns (both non-matching and matching)
+      'a%'.repeat(4) + 'b',
+      'a%'.repeat(7) + 'b',
+      'a%'.repeat(9) + 'b',
+      'a%'.repeat(11) + 'b',
+      'a%'.repeat(11),
+      '%a%a%a%',
     ];
 
     for (const q of queries) {
@@ -304,13 +374,21 @@ describe('matchesClientFilter SQL LIKE parity (F3)', () => {
         args: [pattern, pattern, pattern],
       });
       const sqlIds = sqlResult.rows.map((r) => Number(r.id));
+      const compiled = compileSqlLikePattern(q);
       const uiIds = rows
-        .filter((r) => matchesClientFilter(r, q))
+        .filter((r) => matchesClientFilter(r, compiled))
         .map((r) => r.id);
       expect(uiIds, `Parity mismatch for query "${q}"`).toEqual(sqlIds);
     }
 
-    // Explicitly verify wildcard behavior on key cases
+    // Explicit G2 assertions from Codex regression report
+    expect(matchesClientFilter(rows[3]!, 'écho')).toBe(false);
+    expect(matchesClientFilter(rows[3]!, 'Écho')).toBe(true);
+    expect(matchesClientFilter(rows[4]!, 'A_B')).toBe(true);
+    expect(matchesClientFilter(rows[4]!, 'A__B')).toBe(false);
+    expect(matchesClientFilter(rows[4]!, 'a_b')).toBe(true);
+
+    // Explicit F3 wildcard & empty query assertions
     expect(matchesClientFilter(rows[0]!, 'Laptop%Office')).toBe(true);
     expect(matchesClientFilter(rows[0]!, '10.8._.15')).toBe(true);
     expect(matchesClientFilter(rows[1]!, '10.8._.15')).toBe(false);
@@ -318,6 +396,36 @@ describe('matchesClientFilter SQL LIKE parity (F3)', () => {
     expect(matchesClientFilter(rows[0]!, '')).toBe(true);
     expect(matchesClientFilter(rows[0]!, '   ')).toBe(true);
     db.close();
+  });
+
+  test('G1: handles pathological separated wildcard patterns deterministically in bounded O(n * m) time without backtracking', () => {
+    expect(compileSqlLikePattern('')).toBeNull();
+    expect(compileSqlLikePattern('   ')).toBeNull();
+    expect(compileSqlLikePattern('%')?.matchAll).toBe(true);
+    expect(compileSqlLikePattern('%%%%%')?.matchAll).toBe(true);
+
+    // Consecutive `%` collapse so token count is strictly bounded
+    const collapsed = compileSqlLikePattern('a%%%%%b')!;
+    expect(collapsed.matchAll).toBe(false);
+    expect(collapsed.tokens.length).toBe(5); // [ANY, 'a', ANY, 'b', ANY]
+
+    // Exact Codex pathological reproduction: valid 32-char name + separated `a%` groups + missing tail literal
+    const validName = 'a'.repeat(32);
+    for (const groups of [4, 7, 9, 11, 15]) {
+      const negative = compileSqlLikePattern('a%'.repeat(groups) + 'b')!;
+      const positive = compileSqlLikePattern('a%'.repeat(groups))!;
+      expect(matchSqlLike(validName, negative)).toBe(false);
+      expect(matchSqlLike(validName, positive)).toBe(true);
+    }
+
+    // Extreme backtracking killer: 60 separated `%` groups against 200-char text
+    // (would require ~2^60 steps in a backtracking regex engine, completes in <1ms in O(n * m) DP)
+    const longText = 'a'.repeat(200);
+    const extremePattern = compileSqlLikePattern('a%'.repeat(60) + 'b')!;
+    const startedAt = performance.now();
+    expect(matchSqlLike(longText, extremePattern)).toBe(false);
+    const elapsedMs = performance.now() - startedAt;
+    expect(elapsedMs).toBeLessThan(50);
   });
 
   test('sessionScopeKey distinguishes user ID, username, and role', () => {

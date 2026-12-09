@@ -4,11 +4,11 @@ import { sha256 } from 'js-sha256';
 import type { TypedInternalResponse } from 'nitropack/types';
 import {
   advanceClientRuntime,
+  compileSqlLikePattern,
   extractHttpStatus,
   isAbortError,
   matchesClientFilter,
   sessionScopeKey,
-  sqlLikePatternToRegExp,
   type ClientRuntimeState,
 } from '../utils/clientRuntime';
 import { toErrorMessage } from '../utils/errors';
@@ -74,13 +74,19 @@ export const useClientsStore = defineStore('Clients', () => {
   const hasActiveFilter = computed(() => filterQuery.value.trim().length > 0);
   const summaryClients = computed(() => allClients.value);
 
+  const compiledFilter = computed(() =>
+    compileSqlLikePattern(filterQuery.value)
+  );
+
   const clients = computed<LocalClient[] | null>(() => {
     if (allClients.value === null) {
       return null;
     }
-    const regex = sqlLikePatternToRegExp(filterQuery.value);
-    const filtered = regex
-      ? allClients.value.filter((client) => matchesClientFilter(client, regex))
+    const pattern = compiledFilter.value;
+    const filtered = pattern
+      ? allClients.value.filter((client) =>
+          matchesClientFilter(client, pattern)
+        )
       : [...allClients.value];
     return sortByProperty(filtered, 'name', globalStore.sortClient);
   });
