@@ -377,7 +377,8 @@
       "device": "Dispositivo",
       "cidrValid": "O CIDR deve ser válido",
       "egressMode": "Modo de saída",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "O endereço deve ser acessível externamente; 127.x.x.x, 0.0.0.0 e localhost não são permitidos"
     },
     "stringMalformed": "A string está malformada",
     "hook": "Hook",

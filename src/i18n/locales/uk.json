@@ -377,7 +377,8 @@
       "device": "Пристрій",
       "cidrValid": "CIDR має бути дійсним",
       "egressMode": "Режим вихідного каналу",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "Адреса має бути доступною ззовні; 127.x.x.x, 0.0.0.0 та localhost не допускаються"
     },
     "stringMalformed": "Рядок має неправильний формат",
     "hook": "Hook",

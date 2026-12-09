@@ -3,6 +3,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { isIPv4 } from 'is-ip';
 import { createLogger } from './logger';
+import { isLocalHost } from './ip';
 
 import { WARP_FWMARK } from './WarpInterface';
 import { SOCKS5_STATS_DIR, socks5StatsPath } from './RuntimeStats';
@@ -272,7 +273,7 @@ class ObfuscatorService {
 
   async #detectPublicIpV4(): Promise<string> {
     const envIp = process.env.WG_HOST;
-    if (envIp && isIPv4(envIp)) return envIp;
+    if (envIp && isIPv4(envIp) && !isLocalHost(envIp)) return envIp;
 
     const device = await defaultRouteDevice();
     if (device) {
@@ -339,7 +340,7 @@ class ObfuscatorService {
 
     const iface = await Database.interfaces.get();
 
-    if (!iface.serverPublicIpV4) {
+    if (!iface.serverPublicIpV4 || isLocalHost(iface.serverPublicIpV4)) {
       const ipv4 = await this.#detectPublicIpV4().catch(() => '');
       const ipv6 = iface.serverPublicIpV6 ?? (await this.#detectPublicIpV6());
       if (ipv4 || ipv6 !== iface.serverPublicIpV6) {

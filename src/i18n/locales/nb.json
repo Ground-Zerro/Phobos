@@ -377,7 +377,8 @@
       "device": "Enhet",
       "cidrValid": "CIDR må være gyldig",
       "egressMode": "Utgangsmodus",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "Adressen må være tilgjengelig utenfra; 127.x.x.x, 0.0.0.0 og localhost er ikke tillatt"
     },
     "stringMalformed": "Strengen er ugyldig",
     "hook": "Hook",

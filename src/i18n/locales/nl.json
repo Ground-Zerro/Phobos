@@ -377,7 +377,8 @@
       "device": "Apparaat",
       "cidrValid": "CIDR moet geldig zijn",
       "egressMode": "Uitgangsmodus",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "Het adres moet van buitenaf bereikbaar zijn; 127.x.x.x, 0.0.0.0 en localhost zijn niet toegestaan"
     },
     "stringMalformed": "Tekenreeks is beschadigd",
     "hook": "Hook",

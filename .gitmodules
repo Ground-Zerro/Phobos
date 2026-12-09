@@ -1,0 +1,9 @@
+[submodule "mobil/wireguard-phobos/tunnel/tools/elf-cleaner"]
+	path = mobil/wireguard-phobos/tunnel/tools/elf-cleaner
+	url = https://github.com/termux/termux-elf-cleaner
+[submodule "mobil/wireguard-phobos/tunnel/tools/hev-socks5-tunnel"]
+	path = mobil/wireguard-phobos/tunnel/tools/hev-socks5-tunnel
+	url = https://github.com/heiher/hev-socks5-tunnel
+[submodule "mobil/wireguard-phobos/tunnel/tools/wireguard-tools"]
+	path = mobil/wireguard-phobos/tunnel/tools/wireguard-tools
+	url = https://git.zx2c4.com/wireguard-tools

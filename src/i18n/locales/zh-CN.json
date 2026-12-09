@@ -377,7 +377,8 @@
       "device": "网络设备",
       "cidrValid": "CIDR必须有效",
       "egressMode": "出口模式",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "地址必须可从外部访问；不允许使用 127.x.x.x、0.0.0.0 和 localhost"
     },
     "stringMalformed": "文本格式错误",
     "hook": "钩子脚本",

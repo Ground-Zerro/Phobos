@@ -248,7 +248,8 @@
       "device": "장치",
       "cidrValid": "CIDR는 유효해야 합니다.",
       "egressMode": "이그레스 모드",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "주소는 외부에서 접근할 수 있어야 합니다. 127.x.x.x, 0.0.0.0, localhost는 사용할 수 없습니다"
     },
     "stringMalformed": "문자열이 잘못되었습니다.",
     "hook": "후크",

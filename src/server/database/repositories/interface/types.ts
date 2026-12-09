@@ -31,6 +31,9 @@ const ServerPublicIpV4Schema = z
   .string({ message: t('zod.obfuscator.publicIpV4') })
   .refine((v) => isIP(v) && !v.includes(':'), {
     message: t('zod.obfuscator.publicIpV4'),
+  })
+  .refine((v) => !isLocalHost(v), {
+    message: t('zod.interface.publicAddressLocal'),
   });
 
 const ServerPublicIpV6Schema = z
@@ -49,6 +52,9 @@ const ServerPublicDomainSchema = z
       ),
     { message: t('zod.interface.domainValid') }
   )
+  .refine((v) => !isLocalHost(v), {
+    message: t('zod.interface.publicAddressLocal'),
+  })
   .nullable();
 
 export const InterfaceUpdateSchema = schemaForType<InterfaceAdminUpdateType>()(

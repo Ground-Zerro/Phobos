@@ -17,6 +17,7 @@ WATCHDOG_LOG="/var/log/phoboswg-deploy-watchdog.log"
 
 log()  { printf '\e[1;34m==>\e[0m %s\n' "$*"; }
 ok()   { printf '\e[1;32m  ✓\e[0m %s\n' "$*"; }
+warn() { printf '\e[1;33m  !\e[0m %s\n' "$*"; }
 fail() { printf '\e[1;31mERROR:\e[0m %b\n' "$*" >&2; exit 1; }
 trap 'printf "\e[1;31mERROR:\e[0m Deploy failed at line %s\n" "$LINENO" >&2' ERR
 
@@ -159,15 +160,25 @@ load_wireguard_module() {
   fi
 }
 
+usable_ipv4() {
+  local IFS=. octet
+  [[ $1 =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || return 1
+  set -- $1
+  for octet; do
+    [ "$octet" -le 255 ] || return 1
+  done
+  [ "$1" -ne 0 ] && [ "$1" -ne 127 ]
+}
+
 detect_public_ip() {
-  local ip
-  ip=$(
-    curl -fsSL --connect-timeout 5 https://api.ipify.org 2>/dev/null ||
-    curl -fsSL --connect-timeout 5 https://ifconfig.me 2>/dev/null ||
-    curl -fsSL --connect-timeout 5 https://icanhazip.com 2>/dev/null ||
-    true
-  )
-  echo "${ip:-127.0.0.1}"
+  local service ip
+  for service in https://api.ipify.org https://ifconfig.me https://icanhazip.com; do
+    ip=$(curl -fsSL --connect-timeout 5 --max-time 10 "$service" 2>/dev/null | tr -d '[:space:]') || continue
+    if usable_ipv4 "$ip"; then
+      echo "$ip"
+      return
+    fi
+  done
 }
 
 download_stack_files() {
@@ -280,8 +291,15 @@ load_wireguard_module
 if [ -z "$WG_HOST" ]; then
   log "Detecting public IP"
   WG_HOST="$(detect_public_ip)"
-  ok "Public IP: $WG_HOST"
+  if [ -n "$WG_HOST" ]; then
+    ok "Public IP: $WG_HOST"
+  elif [ "$INIT_ENABLED" = "true" ]; then
+    fail "Cannot detect the server public IP. Re-run with WG_HOST=<server public IP or domain>"
+  else
+    warn "Cannot detect the server public IP; the panel will try again on start"
+  fi
 fi
+PANEL_HOST="${WG_HOST:-<server-ip>}"
 
 if [ "$INIT_ENABLED" = "true" ] && [ -z "$INIT_PASSWORD" ]; then
   INIT_PASSWORD="$(random_password)"
@@ -330,7 +348,7 @@ printf '\n'
 
 if [ "$INIT_ENABLED" = "true" ]; then
   printf '\e[1;33m  >>> Open in browser to log in: <<<\e[0m\n'
-  printf '\e[1;37m  http://%s:%s/\e[0m\n' "$WG_HOST" "$UI_PORT"
+  printf '\e[1;37m  http://%s:%s/\e[0m\n' "$PANEL_HOST" "$UI_PORT"
   printf '\n'
   printf '  Username    : %s\n' "$INIT_USERNAME"
   printf '  Password    : %s\n' "$INIT_PASSWORD"
@@ -340,17 +358,22 @@ if [ "$INIT_ENABLED" = "true" ]; then
   printf '\e[0;33m  Credentials above apply on first deploy only (new database).\e[0m\n'
 else
   printf '\e[1;33m  >>> Open in browser to complete initial setup: <<<\e[0m\n'
-  printf '\e[1;37m  http://%s:%s/\e[0m\n' "$WG_HOST" "$UI_PORT"
+  printf '\e[1;37m  http://%s:%s/\e[0m\n' "$PANEL_HOST" "$UI_PORT"
   printf '\n'
   printf '  The setup wizard will guide you through:\n'
   printf '    1. Create admin account (username + password)\n'
   printf '    2. Set server host (IP address or domain name)\n'
   printf '    3. Configure TLS certificate (self-signed / import / skip)\n'
+  if [ -z "$WG_HOST" ]; then
+    printf '\n'
+    printf '\e[1;33m  The public IP of this server was not detected. Before adding clients,\e[0m\n'
+    printf '\e[1;33m  check that Admin → Interface → Server public IPv4 holds it.\e[0m\n'
+  fi
 fi
 
 printf '\n'
-printf '  Admin UI    : %s:%s\n' "$WG_HOST" "$UI_PORT"
-printf '  Obfuscator  : UDP %s:51822-51861 (WireGuard), TCP %s:51862-51891 (SOCKS5)\n' "$WG_HOST" "$WG_HOST"
+printf '  Admin UI    : %s:%s\n' "$PANEL_HOST" "$UI_PORT"
+printf '  Obfuscator  : UDP %s:51822-51861 (WireGuard), TCP %s:51862-51891 (SOCKS5)\n' "$PANEL_HOST" "$PANEL_HOST"
 printf '  Image       : %s\n' "$PHOBOS_IMAGE"
 printf '  Deploy dir  : %s\n' "$DEPLOY_DIR"
 printf '\e[1;32m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\e[0m\n'

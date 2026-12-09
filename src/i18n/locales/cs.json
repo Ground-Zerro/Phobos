@@ -377,7 +377,8 @@
       "device": "Zařízení",
       "cidrValid": "CIDR musí být platný",
       "egressMode": "Výstupní režim",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "Adresa musí být dostupná zvenčí; 127.x.x.x, 0.0.0.0 a localhost nejsou povoleny"
     },
     "stringMalformed": "Řetězec má nesprávný formát",
     "hook": "Hook",

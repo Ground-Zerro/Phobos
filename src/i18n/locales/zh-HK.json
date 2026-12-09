@@ -246,7 +246,8 @@
       "device": "裝置",
       "cidrValid": "CIDR必須有效",
       "egressMode": "出口模式",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "地址必須可從外部存取；不允許使用 127.x.x.x、0.0.0.0 和 localhost"
     },
     "stringMalformed": "字串格式不正確",
     "hook": "掛鉤",

@@ -377,7 +377,8 @@
       "device": "Gerät",
       "cidrValid": "CIDR muss gültig sein",
       "egressMode": "Ausgangsmodus",
-      "domainValid": "Domain must be a valid hostname"
+      "domainValid": "Domain must be a valid hostname",
+      "publicAddressLocal": "Die Adresse muss von außen erreichbar sein; 127.x.x.x, 0.0.0.0 und localhost sind nicht erlaubt"
     },
     "stringMalformed": "Zeichenkette ist fehlerhaft",
     "hook": "Hook",
