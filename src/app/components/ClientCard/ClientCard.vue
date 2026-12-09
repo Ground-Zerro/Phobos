@@ -1,7 +1,7 @@
 <template>
   <div
-    class="relative flex flex-col gap-3 px-4 py-3.5 transition-opacity duration-200 motion-reduce:transition-none sm:px-6 sm:py-4"
-    :class="{ 'opacity-70': !client.enabled }"
+    class="relative flex flex-col gap-3 px-4 py-3.5 sm:px-6 sm:py-4"
+    :class="{ 'bg-surface-2/60': !client.enabled }"
   >
     <div
       class="flex flex-col justify-between gap-3.5 lg:flex-row lg:items-center"
@@ -13,8 +13,21 @@
           <div class="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
             <ClientCardName :client="client" />
             <span
+              v-if="!client.enabled"
               class="hr-pill h-[20px] px-2 text-[10.5px]"
-              :class="isSocks5 ? 'hr-pill-accent' : 'hr-pill-ok'"
+            >
+              <span class="hr-status-dot" aria-hidden="true" />
+              {{ $t('general.disabled') }}
+            </span>
+            <span
+              class="hr-pill h-[20px] px-2 text-[10.5px]"
+              :class="
+                client.enabled
+                  ? isSocks5
+                    ? 'hr-pill-accent'
+                    : 'hr-pill-ok'
+                  : ''
+              "
               :title="$t('client.protocol')"
             >
               {{ isSocks5 ? 'SOCKS5' : 'WireGuard' }}
