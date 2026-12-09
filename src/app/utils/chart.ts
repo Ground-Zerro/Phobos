@@ -1,14 +1,10 @@
 export const UI_CHART_PROPS = {
-  line: { strokeWidth: 3 },
-  area: { strokeWidth: 0 },
+  line: { strokeWidth: 2 },
+  area: { strokeWidth: 1.5 },
   bar: { strokeWidth: 0 },
 } as const;
 
 export const CHART_COLORS = {
-  rx: { light: 'rgba(128,128,128,0.3)', dark: 'rgba(255,255,255,0.3)' },
-  tx: { light: 'rgba(128,128,128,0.4)', dark: 'rgba(255,255,255,0.3)' },
-  gradient: {
-    light: ['rgba(0,0,0,1.0)', 'rgba(0,0,0,1.0)'],
-    dark: ['rgba(128,128,128,0)', 'rgba(128,128,128,0)'],
-  },
+  rx: { light: '#3a66c4', dark: '#7dbcff' },
+  tx: { light: '#2e9e52', dark: '#27b36f' },
 };

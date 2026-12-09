@@ -1,65 +1,86 @@
 <template>
   <DropdownMenuRoot v-model:open="toggleState">
-    <DropdownMenuTrigger>
-      <span
-        class="flex items-center rounded-full pe-1 text-sm font-medium text-gray-400 hover:text-red-800 focus:ring-4 focus:ring-gray-100 md:me-0 dark:text-neutral-400 dark:hover:text-red-800 dark:focus:ring-gray-700"
+    <DropdownMenuTrigger as-child>
+      <button
+        type="button"
+        :aria-label="menuLabel"
+        class="inline-flex h-[38px] items-center gap-2 rounded-full border border-line bg-surface-1 pl-1 pr-3 text-xs font-semibold text-ink-2 transition-all duration-150 hover:border-line-strong hover:bg-surface-3 hover:text-ink-1 motion-safe:active:scale-[0.98]"
       >
-        <BaseAvatar class="h-8 w-8">
+        <BaseAvatar
+          aria-hidden="true"
+          class="h-7 w-7 border-0 bg-accent-soft text-accent-ink"
+        >
           {{ fallbackName }}
         </BaseAvatar>
-        {{ authStore.userData?.name }}
-      </span>
+        <span class="max-w-[110px] truncate max-sm:hidden">
+          {{ authStore.userData?.name }}
+        </span>
+      </button>
     </DropdownMenuTrigger>
 
     <DropdownMenuPortal>
       <DropdownMenuContent
-        :side-offset="5"
-        class="z-10 w-44 divide-y divide-gray-100 rounded-lg bg-white text-gray-700 shadow dark:divide-neutral-800 dark:bg-neutral-700 dark:text-gray-200"
+        align="end"
+        :side-offset="8"
+        class="hr-popover z-[950] w-56 overflow-hidden rounded-hr-m border border-line bg-surface-1 p-1.5 text-ink-2 shadow-popover"
       >
-        <DropdownMenuItem>
-          <div class="px-4 py-2">
-            <div class="truncate">{{ authStore.userData?.name }}</div>
-            <div class="truncate">@{{ authStore.userData?.username }}</div>
+        <div class="border-b border-line px-3 py-2.5">
+          <div class="truncate text-[13px] font-semibold text-ink-1">
+            {{ authStore.userData?.name }}
           </div>
-        </DropdownMenuItem>
-        <DropdownMenuItem>
-          <NuxtLink
-            to="/"
-            class="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+          <div class="truncate font-mono text-[11.5px] text-ink-3">
+            @{{ authStore.userData?.username }}
+          </div>
+        </div>
+
+        <div class="py-1">
+          <DropdownMenuItem as-child>
+            <NuxtLink
+              to="/"
+              class="flex items-center gap-2.5 rounded-hr-xs px-3 py-2 text-[13px] font-medium text-ink-2 outline-none transition-colors hover:bg-surface-3 hover:text-ink-1"
+            >
+              <IconsUsers class="size-4 text-ink-3" />
+              <span>{{ $t('pages.clients') }}</span>
+            </NuxtLink>
+          </DropdownMenuItem>
+          <DropdownMenuItem as-child>
+            <NuxtLink
+              to="/me"
+              class="flex items-center gap-2.5 rounded-hr-xs px-3 py-2 text-[13px] font-medium text-ink-2 outline-none transition-colors hover:bg-surface-3 hover:text-ink-1"
+            >
+              <IconsUserCircle class="size-4 text-ink-3" />
+              <span>{{ $t('pages.me') }}</span>
+            </NuxtLink>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            v-if="
+              authStore.userData &&
+              hasPermissions(authStore.userData, 'admin', 'any')
+            "
+            as-child
           >
-            {{ $t('pages.clients') }}
-          </NuxtLink>
-        </DropdownMenuItem>
-        <DropdownMenuItem>
-          <NuxtLink
-            to="/me"
-            class="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-          >
-            {{ $t('pages.me') }}
-          </NuxtLink>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          v-if="
-            authStore.userData &&
-            hasPermissions(authStore.userData, 'admin', 'any')
-          "
-        >
-          <NuxtLink
-            to="/admin"
-            class="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-          >
-            {{ $t('pages.admin.panel') }}
-          </NuxtLink>
-        </DropdownMenuItem>
-        <DropdownMenuItem>
-          <button
-            class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-600 dark:hover:text-white"
-            @click.prevent="submit"
-          >
-            <IconsLogout class="h-5" />
-            {{ $t('general.logout') }}
-          </button>
-        </DropdownMenuItem>
+            <NuxtLink
+              to="/admin"
+              class="flex items-center gap-2.5 rounded-hr-xs px-3 py-2 text-[13px] font-medium text-ink-2 outline-none transition-colors hover:bg-surface-3 hover:text-ink-1"
+            >
+              <IconsSettings class="size-4 text-ink-3" />
+              <span>{{ $t('pages.admin.panel') }}</span>
+            </NuxtLink>
+          </DropdownMenuItem>
+        </div>
+
+        <div class="border-t border-line pt-1">
+          <DropdownMenuItem as-child>
+            <button
+              type="button"
+              class="flex w-full items-center gap-2.5 rounded-hr-xs px-3 py-2 text-[13px] font-medium text-danger-ink outline-none transition-colors hover:bg-danger-soft"
+              @click.prevent="submit"
+            >
+              <IconsLogout class="size-4" />
+              <span>{{ $t('general.logout') }}</span>
+            </button>
+          </DropdownMenuItem>
+        </div>
       </DropdownMenuContent>
     </DropdownMenuPortal>
   </DropdownMenuRoot>
@@ -67,24 +88,15 @@
 
 <script setup lang="ts">
 const authStore = useAuthStore();
+const { t } = useI18n();
 const toggleState = ref(false);
+const submit = useLogout();
 
-const _submit = useSubmit(
-  '/api/session',
-  {
-    method: 'delete',
-  },
-  {
-    revert: async () => {
-      await navigateTo('/login');
-    },
-    noSuccessToast: true,
-  }
+const menuLabel = computed(() =>
+  authStore.userData?.name
+    ? `${t('layout.accountMenu')}: ${authStore.userData.name}`
+    : t('layout.accountMenu')
 );
-
-function submit() {
-  return _submit(undefined);
-}
 
 const fallbackName = computed(() => {
   return authStore.userData?.name

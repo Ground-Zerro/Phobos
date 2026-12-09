@@ -1,6 +1,10 @@
 import fs from 'node:fs/promises';
 import { createLogger } from './logger';
-import type { PeerRuntime, Socks5ClientStats } from './RuntimeStats';
+import {
+  socks5StatsKey,
+  type PeerRuntime,
+  type Socks5ClientStats,
+} from './RuntimeStats';
 import { buildClientFullConfig } from './clientConfig';
 import type { InterfaceType } from '#db/repositories/interface/types';
 
@@ -129,8 +133,7 @@ class WireGuard {
       isDefault: defaultPreset.isDefault,
       mode: defaultPreset.mode,
     };
-    const { peers, socks5 } = await RuntimeStats.get(wgInterface.name);
-    const now = Date.now();
+    const { peers, socks5, takenAt } = await RuntimeStats.get(wgInterface.name);
 
     return dbClients.map((client) => {
       const preset = client.preset ?? defaultPresetInfo;
@@ -138,8 +141,10 @@ class WireGuard {
       const runtime =
         preset.mode === 'SOCKS5'
           ? socks5Runtime(
-              client.socks5Login ? socks5.get(client.socks5Login) : undefined,
-              now
+              client.socks5Login
+                ? socks5.get(socks5StatsKey(preset.id, client.socks5Login))
+                : undefined,
+              takenAt
             )
           : peer;
       return Object.assign(client, {
@@ -148,6 +153,7 @@ class WireGuard {
         latestHandshakeAt: runtime?.latestHandshakeAt ?? null,
         transferRx: runtime?.transferRx ?? null,
         transferTx: runtime?.transferTx ?? null,
+        runtimeSampledAt: takenAt,
       });
     });
   }

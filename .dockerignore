@@ -15,6 +15,7 @@ src/dist
 *.log
 *.md
 docs/
+e2e/
 
 mobil
 temp

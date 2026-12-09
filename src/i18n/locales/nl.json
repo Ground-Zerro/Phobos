@@ -40,7 +40,12 @@
     "confirmPassword": "Wachtwoord bevestigen",
     "loading": "Laden...",
     "2fa": "Twee-factor-authenticatie uitschakelen",
-    "2faCode": "TOTP-code"
+    "2faCode": "TOTP-code",
+    "disabled": "Uitgeschakeld",
+    "close": "Sluiten",
+    "showPassword": "Wachtwoord tonen",
+    "hidePassword": "Wachtwoord verbergen",
+    "retry": "Opnieuw proberen"
   },
   "setup": {
     "welcome": "Welkom bij uw eerste installatie van PhobosWG",
@@ -79,7 +84,11 @@
   },
   "layout": {
     "toggleCharts": "Grafieken tonen/verbergen",
-    "donate": "Donatie"
+    "donate": "Donatie",
+    "primaryNav": "Hoofdnavigatie",
+    "adminNav": "Beheersecties",
+    "selectLanguage": "Taal selecteren",
+    "accountMenu": "Accountmenu"
   },
   "login": {
     "signIn": "Inloggen",
@@ -149,7 +158,17 @@
       "tooLong": "De naam mag niet langer zijn dan {max} tekens.",
       "invalidChars": "Alleen Latijnse letters, cijfers, koppelteken, punt en {'@'} zijn toegestaan (geen spaties of andere speciale tekens).",
       "duplicate": "Er bestaat al een client met deze naam."
-    }
+    },
+    "download": "Download",
+    "upload": "Upload",
+    "clearSearch": "Zoekopdracht wissen",
+    "edit": "Client bewerken",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineWindowHint": "Actief of handshake in de afgelopen 3 minuten",
+    "staleWarning": "Vernieuwen mislukt — laatst bijgewerkte gegevens worden getoond",
+    "lastUpdated": "Bijgewerkt {time}",
+    "loadError": "Kan clients niet laden"
   },
   "dialog": {
     "change": "Wijzigen",

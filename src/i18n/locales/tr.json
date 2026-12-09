@@ -40,7 +40,12 @@
     "confirmPassword": "Şifreyi Onayla",
     "loading": "Yükleniyor...",
     "2fa": "2FA (İki Faktörlü Doğrulama)",
-    "2faCode": "TOTP Kodu"
+    "2faCode": "TOTP Kodu",
+    "disabled": "Devre dışı",
+    "close": "Kapat",
+    "showPassword": "Parolayı göster",
+    "hidePassword": "Parolayı gizle",
+    "retry": "Yeniden dene"
   },
   "setup": {
     "welcome": "PhobosWG kurulumuna hoş geldiniz",
@@ -79,7 +84,11 @@
   },
   "layout": {
     "toggleCharts": "Grafikleri Göster/Gizle",
-    "donate": "Bağış Yap"
+    "donate": "Bağış Yap",
+    "primaryNav": "Ana gezinme",
+    "adminNav": "Yönetim bölümleri",
+    "selectLanguage": "Dil seçin",
+    "accountMenu": "Hesap menüsü"
   },
   "login": {
     "signIn": "Giriş Yap",
@@ -149,7 +158,17 @@
       "tooLong": "Ad {max} karakteri aşmamalıdır.",
       "invalidChars": "Yalnızca Latin harfleri, rakamlar, tire, nokta ve {'@'} kullanılabilir (boşluk veya diğer özel karakterler olmaz).",
       "duplicate": "Bu ada sahip bir istemci zaten var."
-    }
+    },
+    "download": "İndirme",
+    "upload": "Yükleme",
+    "clearSearch": "Aramayı temizle",
+    "edit": "İstemciyi düzenle",
+    "online": "Çevrimiçi",
+    "offline": "Çevrimdışı",
+    "onlineWindowHint": "Son 3 dakika içinde aktif veya el sıkışma var",
+    "staleWarning": "Yenilenemedi — son güncellenen veriler gösteriliyor",
+    "lastUpdated": "Güncellendi {time}",
+    "loadError": "İstemciler yüklenemedi"
   },
   "dialog": {
     "change": "Değiştir",

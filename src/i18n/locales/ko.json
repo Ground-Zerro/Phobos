@@ -39,7 +39,12 @@
     "confirmPassword": "비밀번호 확인",
     "loading": "로딩 중...",
     "2fa": "2단계 인증",
-    "2faCode": "TOTP 코드"
+    "2faCode": "TOTP 코드",
+    "disabled": "비활성화됨",
+    "close": "닫기",
+    "showPassword": "비밀번호 표시",
+    "hidePassword": "비밀번호 숨기기",
+    "retry": "다시 시도"
   },
   "setup": {
     "welcome": "PhobosWG의 첫 번째 설정에 오신 것을 환영합니다.",
@@ -56,7 +61,11 @@
   },
   "layout": {
     "toggleCharts": "차트 표시/숨기기",
-    "donate": "기부"
+    "donate": "기부",
+    "primaryNav": "기본 탐색",
+    "adminNav": "관리자 섹션",
+    "selectLanguage": "언어 선택",
+    "accountMenu": "계정 메뉴"
   },
   "login": {
     "signIn": "로그인",
@@ -101,7 +110,17 @@
     "copyInstallLink": "Copy install command",
     "installLinkCopied": "Install command copied to clipboard",
     "installLinkFailed": "Failed to generate install link",
-    "downloadPackage": "Download install package"
+    "downloadPackage": "Download install package",
+    "download": "다운로드",
+    "upload": "업로드",
+    "clearSearch": "검색 지우기",
+    "edit": "클라이언트 편집",
+    "online": "온라인",
+    "offline": "오프라인",
+    "onlineWindowHint": "최근 3분 이내 활동 또는 핸드셰이크 있음",
+    "staleWarning": "새로 고칠 수 없음 — 마지막으로 업데이트된 데이터를 표시합니다",
+    "lastUpdated": "업데이트: {time}",
+    "loadError": "클라이언트를 불러오지 못했습니다"
   },
   "dialog": {
     "change": "변경",

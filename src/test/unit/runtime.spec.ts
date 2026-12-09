@@ -1,8 +1,14 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { runtimeStatsTestExports } from '../../server/utils/RuntimeStats';
+import {
+  runtimeStatsTestExports,
+  socks5StatsKey,
+} from '../../server/utils/RuntimeStats';
 import { buildClientFullConfig } from '../../server/utils/clientConfig';
 
-const { parseWgDump } = runtimeStatsTestExports;
+const { parseWgDump, readSocks5Stats } = runtimeStatsTestExports;
 
 describe('parseWgDump', () => {
   const dump = [
@@ -34,6 +40,37 @@ describe('parseWgDump', () => {
 
   test('tolerates an empty dump', () => {
     expect(parseWgDump('').size).toBe(0);
+  });
+});
+
+describe('readSocks5Stats (F2 preset scoping)', () => {
+  test('isolates counters by preset ID even when the same socks5Login appears in multiple stats files', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'phobos-s5-stats-'));
+    try {
+      await writeFile(join(dir, 'socks5-1.stats'), 'shared01 100 1000 1 0\n');
+      await writeFile(
+        join(dir, 'socks5-2.stats'),
+        'shared01 500 7000 0 2500\n'
+      );
+      await writeFile(join(dir, 'unrelated.stats'), 'shared01 999 9999 0 0\n');
+
+      const stats = await readSocks5Stats(dir);
+      expect(stats.get(socks5StatsKey(1, 'shared01'))).toEqual({
+        upBytes: 100,
+        downBytes: 1000,
+        conns: 1,
+        idleMs: 0,
+      });
+      expect(stats.get(socks5StatsKey(2, 'shared01'))).toEqual({
+        upBytes: 500,
+        downBytes: 7000,
+        conns: 0,
+        idleMs: 2500,
+      });
+      expect(stats.get(socks5StatsKey(3, 'shared01'))).toBeUndefined();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

@@ -40,7 +40,12 @@
     "confirmPassword": "Confirmer le mot de passe",
     "loading": "Chargement...",
     "2fa": "Authentification à deux facteurs",
-    "2faCode": "Code TOTP"
+    "2faCode": "Code TOTP",
+    "disabled": "Désactivé",
+    "close": "Fermer",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe",
+    "retry": "Réessayer"
   },
   "setup": {
     "welcome": "Bienvenue dans votre première installation de PhobosWG",
@@ -79,7 +84,11 @@
   },
   "layout": {
     "toggleCharts": "Afficher/masquer les graphiques",
-    "donate": "Donation"
+    "donate": "Donation",
+    "primaryNav": "Navigation principale",
+    "adminNav": "Sections d'administration",
+    "selectLanguage": "Choisir la langue",
+    "accountMenu": "Menu du compte"
   },
   "login": {
     "signIn": "Se connecter",
@@ -149,7 +158,17 @@
       "tooLong": "Le nom ne doit pas dépasser {max} caractères.",
       "invalidChars": "Seuls les lettres latines, les chiffres, le tiret, le point et {'@'} sont autorisés (ni espaces ni autres caractères spéciaux).",
       "duplicate": "Un client portant ce nom existe déjà."
-    }
+    },
+    "download": "Téléchargement",
+    "upload": "Téléversement",
+    "clearSearch": "Effacer la recherche",
+    "edit": "Modifier le client",
+    "online": "En ligne",
+    "offline": "Hors ligne",
+    "onlineWindowHint": "Actif ou handshake au cours des 3 dernières minutes",
+    "staleWarning": "Impossible d'actualiser — affichage des dernières données",
+    "lastUpdated": "Mis à jour {time}",
+    "loadError": "Échec du chargement des clients"
   },
   "dialog": {
     "change": "Modifier",

@@ -1,17 +1,17 @@
 <template>
-  <BaseButton variant="primary" @click="toggleSort">
-    <IconsArrowDown v-if="globalStore.sortClient === true" class="mr-2 w-4" />
-    <IconsArrowUp v-else class="mr-2 w-4" />
-    <span class="text-sm">{{ $t('client.sort') }}</span>
+  <BaseButton variant="fill" @click="toggleSort">
+    <IconsArrowDown
+      class="size-4 transition-transform duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
+      :class="{ 'rotate-180': !globalStore.sortClient }"
+    />
+    <span>{{ $t('client.sort') }}</span>
   </BaseButton>
 </template>
 
 <script setup lang="ts">
 const globalStore = useGlobalStore();
-const clientsStore = useClientsStore();
 
 function toggleSort() {
   globalStore.sortClient = !globalStore.sortClient;
-  clientsStore.resort();
 }
 </script>

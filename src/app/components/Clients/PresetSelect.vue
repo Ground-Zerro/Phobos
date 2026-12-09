@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-1">
+  <div class="col-span-full flex flex-col gap-1.5">
     <FormLabel :for="id">{{ $t('client.preset') }}</FormLabel>
     <BaseSelect :id="id" v-model="presetId" :options="options" />
   </div>

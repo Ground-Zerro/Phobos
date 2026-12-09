@@ -40,7 +40,12 @@
     "confirmPassword": "Potvrdit heslo",
     "loading": "Načítání...",
     "2fa": "Dvoufázové ověření",
-    "2faCode": "TOTP kód"
+    "2faCode": "TOTP kód",
+    "disabled": "Vypnuto",
+    "close": "Zavřít",
+    "showPassword": "Zobrazit heslo",
+    "hidePassword": "Skrýt heslo",
+    "retry": "Zkusit znovu"
   },
   "setup": {
     "welcome": "Vítejte u první instalace PhobosWG",
@@ -79,7 +84,11 @@
   },
   "layout": {
     "toggleCharts": "Zobrazit/skrýt grafy",
-    "donate": "Přispět"
+    "donate": "Přispět",
+    "primaryNav": "Hlavní navigace",
+    "adminNav": "Sekce administrace",
+    "selectLanguage": "Vybrat jazyk",
+    "accountMenu": "Nabídka účtu"
   },
   "login": {
     "signIn": "Přihlásit se",
@@ -149,7 +158,17 @@
       "tooLong": "Název nesmí přesáhnout {max} znaků.",
       "invalidChars": "Povolena jsou pouze latinská písmena, číslice, pomlčka, tečka a {'@'} (bez mezer a jiných zvláštních znaků).",
       "duplicate": "Klient s tímto názvem již existuje."
-    }
+    },
+    "download": "Stahování",
+    "upload": "Nahrávání",
+    "clearSearch": "Vymazat hledání",
+    "edit": "Upravit klienta",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineWindowHint": "Aktivní nebo handshake za poslední 3 minuty",
+    "staleWarning": "Nepodařilo se obnovit — zobrazena poslední data",
+    "lastUpdated": "Aktualizováno {time}",
+    "loadError": "Nepodařilo se načíst klienty"
   },
   "dialog": {
     "change": "Změnit",

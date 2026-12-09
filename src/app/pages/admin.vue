@@ -1,74 +1,95 @@
 <template>
-  <div>
-    <div class="container mx-auto p-4">
-      <div class="flex flex-col gap-4 lg:flex-row">
-        <div
-          class="overflow-hidden rounded-lg bg-white text-gray-700 shadow-md lg:w-64 dark:bg-neutral-700 dark:text-neutral-200"
+  <div class="flex flex-col gap-5">
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <NuxtLink
+          to="/admin"
+          class="text-xl font-bold tracking-tight text-ink-1 no-underline transition-colors hover:text-accent-ink"
         >
-          <PanelHead>
-            <PanelHeadTitle>
-              <NuxtLink to="/admin">
-                {{ t('pages.admin.panel') }}
-              </NuxtLink>
-            </PanelHeadTitle>
-          </PanelHead>
-          <PanelBody>
-            <nav class="flex flex-col gap-2">
-              <NuxtLink
-                v-for="(item, index) in menuItems"
-                :key="index"
-                :to="`/admin/${item.id}`"
-                class="group rounded"
-                active-class="bg-red-800 active"
-              >
-                <BaseButton
-                  as="span"
-                  class="w-full font-medium group-[.active]:text-white"
-                >
-                  {{ item.name }}
-                </BaseButton>
-              </NuxtLink>
-            </nav>
-          </PanelBody>
-        </div>
+          {{ t('pages.admin.panel') }}
+        </NuxtLink>
+      </div>
 
-        <div
-          class="flex-1 overflow-hidden rounded-lg bg-white text-gray-700 shadow-md dark:bg-neutral-700 dark:text-neutral-200"
+      <div class="no-scrollbar overflow-x-auto pb-0.5">
+        <nav
+          :aria-label="t('layout.adminNav')"
+          class="hr-seg w-max min-w-full sm:w-fit sm:min-w-0"
         >
-          <PanelHead>
-            <PanelHeadTitle>
-              {{ activeMenuItem.name }}
-            </PanelHeadTitle>
-          </PanelHead>
-          <PanelBody>
-            <NuxtPage />
-          </PanelBody>
-        </div>
+          <NuxtLink
+            v-for="item in menuItems"
+            :key="item.id"
+            :to="`/admin/${item.id}`"
+            class="hr-seg-option"
+            :class="{
+              'hr-seg-option-active': route.path === `/admin/${item.id}`,
+            }"
+            :aria-current="
+              route.path === `/admin/${item.id}` ? 'page' : undefined
+            "
+          >
+            <component :is="item.icon" class="size-4 shrink-0" />
+            <span>{{ item.name }}</span>
+          </NuxtLink>
+        </nav>
       </div>
     </div>
+
+    <Panel>
+      <PanelHead>
+        <PanelHeadTitle>
+          <component
+            :is="activeMenuItem.icon"
+            v-if="activeMenuItem.icon"
+            class="size-5 shrink-0 text-accent-ink"
+          />
+          <span>{{ activeMenuItem.name }}</span>
+        </PanelHeadTitle>
+      </PanelHead>
+      <PanelBody>
+        <div :key="route.path" class="hr-page-enter">
+          <NuxtPage />
+        </div>
+      </PanelBody>
+    </Panel>
   </div>
 </template>
 
 <script setup lang="ts">
-const { t } = useI18n();
+import {
+  IconsGlobe,
+  IconsServer,
+  IconsSettings,
+  IconsShield,
+  IconsSliders,
+  IconsTerminal,
+} from '#components';
 
+const { t } = useI18n();
 const route = useRoute();
 
 const menuItems = computed(() => [
-  { id: 'general', name: t('pages.admin.general') },
-  { id: 'config', name: t('pages.admin.config') },
-  { id: 'interface', name: t('pages.admin.interface') },
-  { id: 'warp', name: t('pages.admin.warp') },
-  { id: 'obfuscator-presets', name: t('pages.admin.obfuscatorPresets') },
-  { id: 'hooks', name: t('pages.admin.hooks') },
+  { id: 'general', name: t('pages.admin.general'), icon: IconsSettings },
+  { id: 'config', name: t('pages.admin.config'), icon: IconsSliders },
+  { id: 'interface', name: t('pages.admin.interface'), icon: IconsServer },
+  { id: 'warp', name: t('pages.admin.warp'), icon: IconsGlobe },
+  {
+    id: 'obfuscator-presets',
+    name: t('pages.admin.obfuscatorPresets'),
+    icon: IconsShield,
+  },
+  { id: 'hooks', name: t('pages.admin.hooks'), icon: IconsTerminal },
 ]);
 
-const defaultItem = { id: '', name: t('pages.admin.panel') };
+const defaultItem = computed(() => ({
+  id: '',
+  name: t('pages.admin.panel'),
+  icon: IconsSettings,
+}));
 
 const activeMenuItem = computed(() => {
   return (
     menuItems.value.find((item) => route.path === `/admin/${item.id}`) ??
-    defaultItem
+    defaultItem.value
   );
 });
 </script>

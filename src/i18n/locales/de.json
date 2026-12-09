@@ -40,7 +40,12 @@
     "confirmPassword": "Passwort bestätigen",
     "loading": "Laden...",
     "2fa": "Zwei-Faktor-Authentifizierung",
-    "2faCode": "TOTP-Code"
+    "2faCode": "TOTP-Code",
+    "disabled": "Deaktiviert",
+    "close": "Schließen",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen",
+    "retry": "Erneut versuchen"
   },
   "setup": {
     "welcome": "Willkommen zur Ersteinrichtung von PhobosWG",
@@ -79,7 +84,11 @@
   },
   "layout": {
     "toggleCharts": "Statistiken ein-/ausblenden",
-    "donate": "Spenden"
+    "donate": "Spenden",
+    "primaryNav": "Hauptnavigation",
+    "adminNav": "Admin-Bereiche",
+    "selectLanguage": "Sprache wählen",
+    "accountMenu": "Kontomenü"
   },
   "login": {
     "signIn": "Anmelden",
@@ -149,7 +158,17 @@
       "tooLong": "Der Name darf höchstens {max} Zeichen lang sein.",
       "invalidChars": "Erlaubt sind nur lateinische Buchstaben, Ziffern, Bindestrich, Punkt und {'@'} (keine Leerzeichen oder anderen Sonderzeichen).",
       "duplicate": "Ein Client mit diesem Namen existiert bereits."
-    }
+    },
+    "download": "Download",
+    "upload": "Upload",
+    "clearSearch": "Suche löschen",
+    "edit": "Client bearbeiten",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineWindowHint": "Aktiv oder Handshake innerhalb der letzten 3 Minuten",
+    "staleWarning": "Aktualisierung fehlgeschlagen — zeige zuletzt geladene Daten",
+    "lastUpdated": "Aktualisiert {time}",
+    "loadError": "Clients konnten nicht geladen werden"
   },
   "dialog": {
     "change": "Ändern",

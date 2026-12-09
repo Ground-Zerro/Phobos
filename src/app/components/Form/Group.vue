@@ -1,9 +1,7 @@
 <template>
-  <section class="grid grid-cols-2 gap-4">
+  <section
+    class="hr-subcard grid grid-cols-1 gap-x-6 gap-y-3 p-4 sm:p-5 md:grid-cols-[minmax(190px,1fr)_minmax(0,1.45fr)] md:items-center"
+  >
     <slot />
-    <Separator
-      decorative
-      class="col-span-2 h-px w-full bg-gray-100 dark:bg-neutral-600"
-    />
   </section>
 </template>

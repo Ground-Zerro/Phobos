@@ -40,7 +40,12 @@
     "confirmPassword": "Bekreft passord",
     "loading": "Laster...",
     "2fa": "Tofaktorautentisering",
-    "2faCode": "TOTP-kode"
+    "2faCode": "TOTP-kode",
+    "disabled": "Deaktivert",
+    "close": "Lukk",
+    "showPassword": "Vis passord",
+    "hidePassword": "Skjul passord",
+    "retry": "Prøv igjen"
   },
   "setup": {
     "welcome": "Velkommen til ditt oppsett av PhobosWG",
@@ -79,7 +84,11 @@
   },
   "layout": {
     "toggleCharts": "Vis/skjul diagrammer",
-    "donate": "Doner"
+    "donate": "Doner",
+    "primaryNav": "Hovednavigasjon",
+    "adminNav": "Admin-seksjoner",
+    "selectLanguage": "Velg språk",
+    "accountMenu": "Kontomeny"
   },
   "login": {
     "signIn": "Logg inn",
@@ -149,7 +158,17 @@
       "tooLong": "Navnet kan ikke være lengre enn {max} tegn.",
       "invalidChars": "Bare latinske bokstaver, sifre, bindestrek, punktum og {'@'} er tillatt (ingen mellomrom eller andre spesialtegn).",
       "duplicate": "Det finnes allerede en klient med dette navnet."
-    }
+    },
+    "download": "Nedlasting",
+    "upload": "Opplasting",
+    "clearSearch": "Tøm søk",
+    "edit": "Rediger klient",
+    "online": "Tilkoblet",
+    "offline": "Frakoblet",
+    "onlineWindowHint": "Aktiv eller handshake de siste 3 minuttene",
+    "staleWarning": "Kunne ikke oppdatere — viser sist lagrede data",
+    "lastUpdated": "Oppdatert {time}",
+    "loadError": "Kunne ikke laste klienter"
   },
   "dialog": {
     "change": "Endre",

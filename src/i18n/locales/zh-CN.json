@@ -40,7 +40,12 @@
     "confirmPassword": "确认密码",
     "loading": "加载中...",
     "2fa": "双重认证",
-    "2faCode": "验证码"
+    "2faCode": "验证码",
+    "disabled": "已禁用",
+    "close": "关闭",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
+    "retry": "重试"
   },
   "setup": {
     "welcome": "欢迎使用PhobosWG安装向导",
@@ -79,7 +84,11 @@
   },
   "layout": {
     "toggleCharts": "显示/隐藏 流量图表",
-    "donate": "捐赠支持"
+    "donate": "捐赠支持",
+    "primaryNav": "主导航",
+    "adminNav": "管理分区",
+    "selectLanguage": "选择语言",
+    "accountMenu": "账户菜单"
   },
   "login": {
     "signIn": "登录系统",
@@ -149,7 +158,17 @@
       "tooLong": "名称不得超过 {max} 个字符。",
       "invalidChars": "仅允许拉丁字母、数字、连字符、点号和 {'@'}（不能包含空格或其他特殊字符）。",
       "duplicate": "同名客户端已存在。"
-    }
+    },
+    "download": "下载",
+    "upload": "上传",
+    "clearSearch": "清除搜索",
+    "edit": "编辑客户端",
+    "online": "在线",
+    "offline": "离线",
+    "onlineWindowHint": "最近 3 分钟内有活动或握手",
+    "staleWarning": "无法刷新 — 当前显示最近一次更新的数据",
+    "lastUpdated": "更新于 {time}",
+    "loadError": "加载客户端失败"
   },
   "dialog": {
     "change": "修改",
