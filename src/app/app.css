@@ -229,10 +229,10 @@
     border-radius: var(--r-l);
     box-shadow: var(--card-shadow);
     color: var(--text-1);
-    transition:
-      border-color var(--ease),
-      box-shadow var(--ease),
-      background-color var(--ease);
+  }
+
+  .hr-panel-interactive {
+    transition: border-color var(--ease);
   }
 
   .hr-panel-interactive:hover {
@@ -250,7 +250,6 @@
     color: var(--text-1);
     transition:
       border-color var(--ease),
-      box-shadow var(--ease),
       background-color var(--ease);
   }
 
@@ -273,10 +272,6 @@
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
-    transition:
-      background-color var(--ease),
-      color var(--ease),
-      border-color var(--ease);
   }
 
   .hr-pill-ok {
@@ -700,15 +695,13 @@
   transition: transform var(--motion-base) var(--ease-spring);
 }
 
-/* Page enter glide: synchronous swap (zero overlap, zero mount delay) */
+/* Page enter fade: synchronous swap, opacity-only (zero transform layer overhead) */
 @keyframes hr-page-enter {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
