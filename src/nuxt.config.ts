@@ -7,7 +7,7 @@ export default defineNuxtConfig({
   },
   compatibilityDate: '2026-02-06',
   app: {
-    pageTransition: { name: 'hr-page', mode: 'out-in' },
+    pageTransition: { name: 'hr-page' },
   },
   devtools: { enabled: true },
   modules: [

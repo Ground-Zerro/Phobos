@@ -522,18 +522,24 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
 
     // Restore standard motion and verify motion tokens + transient theme-transition cleanup
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const motionTokens = await page.evaluate(() => {
+    const motionTokensMs = await page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);
+      const toMs = (raw: string) => {
+        const v = raw.trim();
+        if (v.endsWith("ms")) return Math.round(parseFloat(v));
+        if (v.endsWith("s")) return Math.round(parseFloat(v) * 1000);
+        return NaN;
+      };
       return {
-        fast: style.getPropertyValue("--motion-fast").trim(),
-        base: style.getPropertyValue("--motion-base").trim(),
-        slow: style.getPropertyValue("--motion-slow").trim(),
+        fast: toMs(style.getPropertyValue("--motion-fast")),
+        base: toMs(style.getPropertyValue("--motion-base")),
+        slow: toMs(style.getPropertyValue("--motion-slow")),
       };
     });
-    expect(motionTokens).toEqual({
-      fast: "120ms",
-      base: "180ms",
-      slow: "220ms",
+    expect(motionTokensMs).toEqual({
+      fast: 120,
+      base: 180,
+      slow: 220,
     });
 
     await themeBtn.click();

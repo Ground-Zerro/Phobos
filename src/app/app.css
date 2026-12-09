@@ -700,7 +700,7 @@
   transition: transform var(--motion-base) var(--ease-spring);
 }
 
-/* Vue page transitions */
+/* Vue page transitions: instant zero-latency exit + smooth 180ms enter glide */
 .hr-page-enter-active {
   transition:
     opacity var(--motion-base) var(--ease-out),
@@ -708,16 +708,12 @@
 }
 
 .hr-page-leave-active {
-  transition: opacity 100ms var(--ease-standard);
+  display: none;
 }
 
 .hr-page-enter-from {
   opacity: 0;
   transform: translateY(4px);
-}
-
-.hr-page-leave-to {
-  opacity: 0;
 }
 
 /* Smooth CSS-grid expand / collapse without layout jumps */
