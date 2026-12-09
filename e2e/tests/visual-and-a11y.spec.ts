@@ -1352,15 +1352,14 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     }
     await page.emulateMedia({ reducedMotion: "no-preference" });
 
-    // M2: Theme switch on 100 clients must crossfade only shell surfaces and NEVER spawn mass transitions on cards or SVGs
+    // M2: Theme switch on 100 clients must crossfade only shell surfaces and NEVER spawn mass transitions on cards or SVGs.
+    // Capture CSSTransition stats in-page on the first frame after `html.dark` toggles so Playwright IPC latency
+    // cannot outlast the 220ms transition on busy CI runners.
     const themeBtn = page
       .locator("header button.hr-icon-btn")
       .filter({ hasNotText: /chart/i })
       .last();
-    await themeBtn.click();
-    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-
-    const animStats = await page.evaluate(
+    const animStatsPromise = page.evaluate(
       () =>
         new Promise<{
           totalTransitions: number;
@@ -1369,52 +1368,66 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
           clientListTransitions: number;
           shellSurfaceTransitions: number;
         }>((resolve) => {
-          requestAnimationFrame(() => {
-            const anims = document.getAnimations();
-            const transitions = anims.filter(
-              (a) =>
-                typeof CSSTransition !== "undefined" &&
-                a instanceof CSSTransition,
-            );
-            const uniqueTargets = new Set<Element>();
-            let svgTransitions = 0;
-            let clientListTransitions = 0;
-            let shellSurfaceTransitions = 0;
-            const clientList = document.querySelector(".hr-client-list");
-            const themeSwitchBtn = Array.from(
-              document.querySelectorAll("header button.hr-icon-btn"),
-            ).at(-1);
-            for (const anim of transitions) {
-              const target = (anim.effect as KeyframeEffect | null)?.target;
-              if (!(target instanceof Element)) continue;
-              uniqueTargets.add(target);
-              if (
-                (target instanceof SVGElement || target.closest("svg")) &&
-                (!themeSwitchBtn || !themeSwitchBtn.contains(target))
-              ) {
-                svgTransitions++;
+          const sample = () => {
+            requestAnimationFrame(() => {
+              const anims = document.getAnimations();
+              const transitions = anims.filter(
+                (a) =>
+                  typeof CSSTransition !== "undefined" &&
+                  a instanceof CSSTransition,
+              );
+              const uniqueTargets = new Set<Element>();
+              let svgTransitions = 0;
+              let clientListTransitions = 0;
+              let shellSurfaceTransitions = 0;
+              const clientList = document.querySelector(".hr-client-list");
+              const themeSwitchBtn = Array.from(
+                document.querySelectorAll("header button.hr-icon-btn"),
+              ).at(-1);
+              for (const anim of transitions) {
+                const target = (anim.effect as KeyframeEffect | null)?.target;
+                if (!(target instanceof Element)) continue;
+                uniqueTargets.add(target);
+                if (
+                  (target instanceof SVGElement || target.closest("svg")) &&
+                  (!themeSwitchBtn || !themeSwitchBtn.contains(target))
+                ) {
+                  svgTransitions++;
+                }
+                if (clientList && clientList.contains(target)) {
+                  clientListTransitions++;
+                }
+                if (
+                  target === document.body ||
+                  target.classList.contains("hr-theme-surface") ||
+                  target.classList.contains("hr-panel")
+                ) {
+                  shellSurfaceTransitions++;
+                }
               }
-              if (clientList && clientList.contains(target)) {
-                clientListTransitions++;
-              }
-              if (
-                target === document.body ||
-                target.classList.contains("hr-theme-surface") ||
-                target.classList.contains("hr-panel")
-              ) {
-                shellSurfaceTransitions++;
-              }
-            }
-            resolve({
-              totalTransitions: transitions.length,
-              uniqueTargets: uniqueTargets.size,
-              svgTransitions,
-              clientListTransitions,
-              shellSurfaceTransitions,
+              resolve({
+                totalTransitions: transitions.length,
+                uniqueTargets: uniqueTargets.size,
+                svgTransitions,
+                clientListTransitions,
+                shellSurfaceTransitions,
+              });
             });
+          };
+          const obs = new MutationObserver(() => {
+            if (!document.documentElement.classList.contains("dark")) return;
+            obs.disconnect();
+            sample();
+          });
+          obs.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["class"],
           });
         }),
     );
+    await themeBtn.click();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    const animStats = await animStatsPromise;
     expect(
       animStats.shellSurfaceTransitions,
       "Expected shell surfaces (body/.hr-theme-surface/.hr-panel) to crossfade during theme switch",
