@@ -509,18 +509,66 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await page.keyboard.press("Escape");
     await expect(reducedMenu).toBeHidden();
 
-    // ThemeSwitch must skip hr-theme-transition under reduced motion
+    // M7: ThemeSwitch lifecycle — reduced motion skips class, standard motion starts + cleans up,
+    // rapid consecutive toggles stay clean, and unmount cleans up immediately
     const themeBtn = page
       .locator("header button.hr-icon-btn")
       .filter({ hasNotText: /chart/i })
       .last();
-    await themeBtn.click();
-    const hasReducedThemeClass = await page.evaluate(() =>
-      document.documentElement.classList.contains("hr-theme-transition"),
-    );
-    expect(hasReducedThemeClass).toBe(false);
 
-    // Restore standard motion and verify motion tokens + transient theme-transition cleanup
+    await page.evaluate(() => {
+      const win = window as unknown as Record<string, unknown>;
+      const log = {
+        added: 0,
+        removed: 0,
+        activeBodyTransition: "",
+        activePanelTransition: "",
+        prevHadClass: document.documentElement.classList.contains(
+          "hr-theme-transition",
+        ),
+      };
+      const obs = new MutationObserver(() => {
+        const has = document.documentElement.classList.contains(
+          "hr-theme-transition",
+        );
+        if (has && !log.prevHadClass) {
+          log.added++;
+          log.activeBodyTransition = getComputedStyle(document.body).transition;
+          const panel = document.querySelector(".hr-panel");
+          log.activePanelTransition = panel
+            ? getComputedStyle(panel).transition
+            : "";
+        } else if (!has && log.prevHadClass) {
+          log.removed++;
+        }
+        log.prevHadClass = has;
+      });
+      obs.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+      win.__themeTransitionLog = log;
+      win.__themeTransitionObs = obs;
+    });
+
+    await themeBtn.click();
+    const reducedLog = await page.evaluate(() => {
+      const win = window as unknown as Record<string, unknown>;
+      const log = win.__themeTransitionLog as {
+        added: number;
+        removed: number;
+      };
+      return {
+        added: log.added,
+        hasClass: document.documentElement.classList.contains(
+          "hr-theme-transition",
+        ),
+      };
+    });
+    expect(reducedLog.added).toBe(0);
+    expect(reducedLog.hasClass).toBe(false);
+
+    // Restore standard motion and verify motion tokens + start & cleanup of theme crossfade
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const motionTokensMs = await page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);
@@ -546,15 +594,98 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect
       .poll(
         () =>
-          page.evaluate(() =>
-            document.documentElement.classList.contains("hr-theme-transition"),
-          ),
+          page.evaluate(() => {
+            const win = window as unknown as Record<string, unknown>;
+            const log = win.__themeTransitionLog as {
+              added: number;
+              removed: number;
+              activeBodyTransition: string;
+              activePanelTransition: string;
+            };
+            return {
+              added: log.added,
+              removed: log.removed,
+              hasClass: document.documentElement.classList.contains(
+                "hr-theme-transition",
+              ),
+              activeBodyTransition: log.activeBodyTransition,
+              activePanelTransition: log.activePanelTransition,
+            };
+          }),
         { timeout: 2000 },
       )
-      .toBe(false);
-    await setThemeCookie(page, "light", BASE_URL);
+      .toMatchObject({
+        added: 1,
+        removed: 1,
+        hasClass: false,
+      });
 
-    // D4.3: 401 session expiry clears store and redirects to /login
+    const transitionStyles = await page.evaluate(() => {
+      const win = window as unknown as Record<string, unknown>;
+      const log = win.__themeTransitionLog as {
+        activeBodyTransition: string;
+        activePanelTransition: string;
+      };
+      return {
+        body: log.activeBodyTransition,
+        panel: log.activePanelTransition,
+      };
+    });
+    expect(transitionStyles.body).toContain("background-color");
+    expect(transitionStyles.panel).toContain("background-color");
+
+    // Rapid consecutive theme toggles must not leak hr-theme-transition or prematurely clear
+    await page.evaluate(() => {
+      const win = window as unknown as Record<string, unknown>;
+      const log = win.__themeTransitionLog as {
+        added: number;
+        removed: number;
+      };
+      log.added = 0;
+      log.removed = 0;
+    });
+    await themeBtn.click();
+    await page.waitForTimeout(40);
+    await themeBtn.click();
+    await page.waitForTimeout(40);
+    await themeBtn.click();
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const win = window as unknown as Record<string, unknown>;
+            const log = win.__themeTransitionLog as {
+              added: number;
+              removed: number;
+            };
+            return {
+              added: log.added,
+              removed: log.removed,
+              hasClass: document.documentElement.classList.contains(
+                "hr-theme-transition",
+              ),
+            };
+          }),
+        { timeout: 2000 },
+      )
+      .toEqual({
+        added: 1,
+        removed: 1,
+        hasClass: false,
+      });
+
+    // Unmount cleanup: trigger theme switch, immediately transition to /login (unmounting logged-in HeaderThemeSwitch)
+    await page.evaluate(() => {
+      const win = window as unknown as Record<string, unknown>;
+      const log = win.__themeTransitionLog as {
+        added: number;
+        removed: number;
+      };
+      log.added = 0;
+      log.removed = 0;
+    });
+
+    // D4.3 + M7 unmount: 401 session expiry redirects to /login while theme transition is active
     await errors.allowErrors(
       [/status of 401/i, /Failed to load resource/i],
       async () => {
@@ -569,37 +700,111 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
           }
           await route.continue();
         });
+        await themeBtn.click();
         mode = "fail-401";
         await expect(page).toHaveURL(/\/login$/, { timeout: 6000 });
+        const unmountLog = await page.evaluate(() => {
+          const win = window as unknown as Record<string, unknown>;
+          const obs = win.__themeTransitionObs as MutationObserver | undefined;
+          obs?.disconnect();
+          const log = win.__themeTransitionLog as {
+            added: number;
+            removed: number;
+          };
+          return {
+            added: log.added,
+            removed: log.removed,
+            hasClass: document.documentElement.classList.contains(
+              "hr-theme-transition",
+            ),
+          };
+        });
+        expect(unmountLog.added).toBeGreaterThanOrEqual(1);
+        expect(unmountLog.removed).toBeGreaterThanOrEqual(1);
+        expect(unmountLog.hasClass).toBe(false);
         await page.unroute("**/api/session");
       },
     );
+    await setThemeCookie(page, "light", BASE_URL);
 
     errors.assertClean();
   });
 
-  test("WCAG AA contrast (>= 4.5:1) for key UI tokens in light and dark themes", async ({
+  test("WCAG AA contrast (>= 4.5:1) for key UI tokens and disabled client cards in light and dark themes (M3)", async ({
     page,
   }) => {
     const errors = attachErrorGate(page);
     await setLocaleCookie(page, "en", BASE_URL);
     await loginAsAdmin(page);
 
+    const clients = buildDeterministicClients(FIXED_VISUAL_TIME.toISOString());
+    await page.route("**/api/client**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== "/api/client") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(clients),
+      });
+    });
+
     for (const theme of ["light", "dark"] as const) {
       await setThemeCookie(page, theme, BASE_URL);
-      await page.goto(`${BASE_URL}/`, { waitUntil: "load" });
+      await gotoHydrated(page, `${BASE_URL}/`);
       if (theme === "dark") {
         await expect(page.locator("html")).toHaveClass(/\bdark\b/);
       } else {
         await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
       }
-      await expect(page.locator("main")).toBeVisible();
+      await expect(
+        page.getByText("disabled-stale-peer", { exact: true }),
+      ).toBeVisible();
+
+      // M3: Disabled card must NOT dim via card-wide opacity; must show semantic Disabled indicator
+      const disabledRow = page
+        .locator(".hr-client-list > div")
+        .filter({ hasText: "disabled-stale-peer" })
+        .first();
+      const disabledCardRoot = disabledRow.locator("> div").first();
+      await expect(disabledCardRoot).toContainText("Disabled");
+      const cardOpacity = await disabledCardRoot.evaluate((el) =>
+        parseFloat(getComputedStyle(el).opacity),
+      );
+      expect(cardOpacity).toBe(1);
+
+      // Mark disabled card for targeted composited contrast checks
+      await disabledCardRoot.evaluate((el) => {
+        el.setAttribute("data-e2e-disabled-card", "true");
+      });
 
       const checks = [
         { name: "brand accent-ink", sel: "header .text-accent-ink" },
         { name: "primary CTA button", sel: "button.bg-accent, span.bg-accent" },
         { name: "muted text-ink-3", sel: "main .text-ink-3" },
         { name: "footer text-ink-3", sel: "footer p" },
+        {
+          name: "disabled card name",
+          sel: '[data-e2e-disabled-card="true"] a',
+        },
+        {
+          name: "disabled card badge",
+          sel: '[data-e2e-disabled-card="true"] .hr-pill',
+        },
+        {
+          name: "disabled card IP address",
+          sel: '[data-e2e-disabled-card="true"] .font-mono',
+        },
+        {
+          name: "disabled card metadata (text-ink-3)",
+          sel: '[data-e2e-disabled-card="true"] .text-ink-3',
+        },
+        {
+          name: "disabled card expiry (text-ink-4)",
+          sel: '[data-e2e-disabled-card="true"] .text-ink-4',
+        },
       ];
 
       for (const check of checks) {
@@ -842,32 +1047,46 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
 
     const searchInput = page.locator('input[placeholder*="Search" i]');
 
-    // G1: Measure synchronous input dispatch + Vue re-render + animation frame on pathological separated wildcards
+    // G1 / M6: Algorithmic complexity is covered deterministically in unit tests;
+    // here verify UI correctness and baseline-controlled synchronous Vue flush responsiveness
+    // (without double-rAF CI compositor scheduling jitter).
+    const measureSyncFilterFlush = async (query: string) =>
+      searchInput.evaluate(async (el, q) => {
+        const input = el as HTMLInputElement;
+        const started = performance.now();
+        input.value = q;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        // Wait for Vue's microtask flush (Pinia computed + DOM patch)
+        await Promise.resolve();
+        await Promise.resolve();
+        const elapsedMs = performance.now() - started;
+        const badgeText =
+          document.querySelector("h2 .hr-pill")?.textContent?.trim() ?? "";
+        return { elapsedMs, badgeText };
+      }, query);
+
+    // Baseline: literal non-matching query (same 12 -> 0 DOM transition)
+    const baseline = await measureSyncFilterFlush("nonexistent");
+    expect(baseline.badgeText).toBe("0 / 12");
+
+    // Reset back to full 12 rows before testing pathological separated wildcards
+    await searchInput.fill("");
+    await expect(
+      page.locator("h2 .hr-pill", { hasText: /^12$/ }),
+    ).toBeVisible();
+
     const pathological = "a%".repeat(15) + "b";
-    const mainThreadMs = await searchInput.evaluate(
-      (el, query) =>
-        new Promise<number>((resolve) => {
-          const input = el as HTMLInputElement;
-          const started = performance.now();
-          input.value = query;
-          input.dispatchEvent(new Event("input", { bubbles: true }));
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              resolve(performance.now() - started);
-            });
-          });
-        }),
-      pathological,
-    );
+    const pathologicalRes = await measureSyncFilterFlush(pathological);
+    expect(pathologicalRes.badgeText).toBe("0 / 12");
     expect(
-      mainThreadMs,
-      `Pathological SQL LIKE query blocked main thread for ${mainThreadMs.toFixed(1)}ms`,
-    ).toBeLessThan(500);
+      pathologicalRes.elapsedMs - baseline.elapsedMs,
+      `Pathological query overhead over literal baseline was ${(pathologicalRes.elapsedMs - baseline.elapsedMs).toFixed(1)}ms (pathological=${pathologicalRes.elapsedMs.toFixed(1)}ms, baseline=${baseline.elapsedMs.toFixed(1)}ms)`,
+    ).toBeLessThan(250);
     await expect(
       page.locator("h2 .hr-pill", { hasText: "0 / 12" }),
     ).toBeVisible();
 
-    // Positive match with separated wildcards
+    // Positive match with separated wildcards (verifies immediate interactive responsiveness)
     await searchInput.fill("a%".repeat(11));
     await expect(
       page.locator("h2 .hr-pill", { hasText: "10 / 12" }),
@@ -900,6 +1119,325 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect(
       page.locator("h2 .hr-pill", { hasText: "1 / 12" }),
     ).toBeVisible();
+
+    errors.assertClean();
+  });
+
+  test("M1, M2, M4 & M5 regressions: Clear Search geometry, bounded theme transitions on 100 clients, toast swipe-end and tooltip state", async ({
+    page,
+  }) => {
+    const errors = attachErrorGate(page);
+    await setLocaleCookie(page, "en", BASE_URL);
+    await setThemeCookie(page, "light", BASE_URL);
+
+    // M4: Toast swipe-end animation starts from --radix-toast-swipe-end-x without snapping back
+    await gotoHydrated(page, `${BASE_URL}/login`);
+    await errors.allowErrors(
+      [/status of 401/i, /Failed to load resource/i],
+      async () => {
+        await page.locator("#login-username").fill("admin");
+        await page.locator("#login-password").fill("wrong-password-m4-test");
+        const invalidResp = page.waitForResponse(
+          (res) =>
+            res.url().includes("/api/session") &&
+            res.request().method() === "POST" &&
+            res.status() === 401,
+        );
+        await page.locator('button[type="submit"]').click();
+        await invalidResp;
+      },
+    );
+
+    const toast = page.locator(".hr-toast[data-state='open']").first();
+    await expect(toast).toBeVisible();
+    // Wait for hr-toast-in enter animation to finish before swiping
+    await toast.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((a) => a.finished));
+    });
+    const initialToastBox = await toast.boundingBox();
+    expect(initialToastBox).not.toBeNull();
+
+    // Observe swipe-end synchronously so we capture animationName & rect before unmount
+    await toast.evaluate((el) => {
+      const win = window as unknown as Record<string, unknown>;
+      const capture: {
+        swipeEndObserved: boolean;
+        swipeEndXVar: number;
+        animationName: string;
+        rectXAtEnd: number;
+      } = {
+        swipeEndObserved: false,
+        swipeEndXVar: 0,
+        animationName: "",
+        rectXAtEnd: 0,
+      };
+      const obs = new MutationObserver(() => {
+        if (
+          el.getAttribute("data-swipe") === "end" &&
+          !capture.swipeEndObserved
+        ) {
+          capture.swipeEndObserved = true;
+          capture.swipeEndXVar = parseFloat(
+            el.style.getPropertyValue("--radix-toast-swipe-end-x") || "0",
+          );
+          capture.animationName = getComputedStyle(el).animationName;
+          capture.rectXAtEnd = el.getBoundingClientRect().x;
+          obs.disconnect();
+        }
+      });
+      obs.observe(el, {
+        attributes: true,
+        attributeFilter: ["data-swipe", "data-state"],
+      });
+      win.__toastSwipeCapture = capture;
+    });
+
+    const startX = initialToastBox!.x + initialToastBox!.width / 2;
+    const startY = initialToastBox!.y + initialToastBox!.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + 45, startY, { steps: 5 });
+    await page.mouse.move(startX + 95, startY, { steps: 5 });
+    const draggedToastBox = await toast.boundingBox();
+    expect(draggedToastBox).not.toBeNull();
+    expect(draggedToastBox!.x).toBeGreaterThan(initialToastBox!.x + 60);
+    await page.mouse.up();
+
+    await expect(toast).toBeHidden({ timeout: 3000 });
+    const swipeCapture = await page.evaluate(() => {
+      const win = window as unknown as Record<string, unknown>;
+      return win.__toastSwipeCapture as {
+        swipeEndObserved: boolean;
+        swipeEndXVar: number;
+        animationName: string;
+        rectXAtEnd: number;
+      };
+    });
+    expect(swipeCapture.swipeEndObserved).toBe(true);
+    expect(swipeCapture.swipeEndXVar).toBeGreaterThan(50);
+    expect(swipeCapture.animationName).toBe("hr-toast-swipe-out");
+    expect(swipeCapture.rectXAtEnd).toBeGreaterThanOrEqual(
+      draggedToastBox!.x - 6,
+    );
+
+    // Log in for M1, M2, and M5 checks
+    await loginAsAdmin(page);
+
+    // M5: Tooltip enters with real Radix data-state="delayed-open" / "instant-open"
+    await page.locator('nav a[href="/admin"]').click();
+    await expect(page).toHaveURL(/\/admin/);
+    await page.locator('a[href="/admin/general"]').first().click();
+    await expect(page).toHaveURL(/\/admin\/general$/);
+    await expect(page.locator("main")).toContainText("Session Timeout");
+
+    const tooltipTrigger = page
+      .locator("main button")
+      .filter({ has: page.locator("svg") })
+      .first();
+    await expect(tooltipTrigger).toBeVisible();
+    await tooltipTrigger.hover();
+    const tooltipContent = page.locator(".hr-popover[data-state]").first();
+    await expect(tooltipContent).toBeVisible({ timeout: 3000 });
+    const tooltipNormal = await tooltipContent.evaluate((el) => ({
+      state: el.getAttribute("data-state"),
+      animationName: getComputedStyle(el).animationName,
+    }));
+    expect(["delayed-open", "instant-open"]).toContain(tooltipNormal.state);
+    expect(tooltipNormal.animationName).toBe("hr-popover-in");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const tooltipReducedAnim = await tooltipContent.evaluate(
+      (el) => getComputedStyle(el).animationName,
+    );
+    expect(tooltipReducedAnim).toBe("none");
+    await page.mouse.move(0, 0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+
+    // Seed 100 clients for M1 & M2 checks
+    const template = buildDeterministicClients(new Date().toISOString())[0];
+    const hundredClients = Array.from({ length: 100 }, (_, idx) => ({
+      ...template,
+      id: 1000 + idx,
+      name: `client-perf-${String(idx).padStart(3, "0")}`,
+      enabled: idx % 5 !== 0,
+      ipv4Address: `10.8.${Math.floor(idx / 250)}.${(idx % 250) + 2}`,
+      ipv6Address: `fdcc:ad94::1:${idx + 2}`,
+      runtimeSampledAt: 1_700_000_000_000,
+    }));
+
+    await page.route("**/api/client**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== "/api/client") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(hundredClients),
+      });
+    });
+
+    await gotoHydrated(page, `${BASE_URL}/`);
+    await expect(
+      page.getByText("client-perf-000", { exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // M1: Clear Search hit target stays centered & immobile during enter, 150ms pointer press, and reduced motion
+    const searchInput = page.locator('input[placeholder*="Search" i]');
+    const clearBtn = page.getByRole("button", { name: /clear search/i });
+
+    for (const reducedMotion of ["no-preference", "reduce"] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await searchInput.fill("client-perf-000");
+      await expect(clearBtn).toBeVisible();
+      const inputBox = await searchInput.boundingBox();
+      const enterBox = await clearBtn.boundingBox();
+      expect(inputBox).not.toBeNull();
+      expect(enterBox).not.toBeNull();
+      const inputCenterY = inputBox!.y + inputBox!.height / 2;
+      const enterCenterY = enterBox!.y + enterBox!.height / 2;
+      expect(
+        Math.abs(enterCenterY - inputCenterY),
+        `[${reducedMotion}] Clear Search Y center drifted during enter`,
+      ).toBeLessThanOrEqual(1.5);
+
+      // Wait for enter transition to finish and verify stable idle geometry
+      await page.waitForTimeout(160);
+      const idleBox = await clearBtn.boundingBox();
+      expect(idleBox).not.toBeNull();
+
+      const idleCenterX = idleBox!.x + idleBox!.width / 2;
+      const idleCenterY = idleBox!.y + idleBox!.height / 2;
+      expect(Math.abs(idleCenterY - inputCenterY)).toBeLessThanOrEqual(1.5);
+      expect(
+        Math.abs(idleBox!.width - enterBox!.width),
+        `[${reducedMotion}] Clear Search width changed from enter to idle`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(idleBox!.height - enterBox!.height),
+        `[${reducedMotion}] Clear Search height changed from enter to idle`,
+      ).toBeLessThanOrEqual(0.5);
+
+      await page.mouse.move(idleCenterX, idleCenterY);
+      await page.mouse.down();
+      await page.waitForTimeout(150);
+
+      const pressedBox = await clearBtn.boundingBox();
+      expect(pressedBox).not.toBeNull();
+      const pressedCenterX = pressedBox!.x + pressedBox!.width / 2;
+      const pressedCenterY = pressedBox!.y + pressedBox!.height / 2;
+      expect(
+        Math.abs(pressedCenterX - idleCenterX),
+        `[${reducedMotion}] Clear Search X center shifted during press`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(pressedCenterY - idleCenterY),
+        `[${reducedMotion}] Clear Search Y center shifted during press`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(pressedBox!.width - idleBox!.width),
+        `[${reducedMotion}] Clear Search width changed during press`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(pressedBox!.height - idleBox!.height),
+        `[${reducedMotion}] Clear Search height changed during press`,
+      ).toBeLessThanOrEqual(0.5);
+
+      await page.mouse.up();
+      await expect(searchInput).toHaveValue("");
+      await expect(clearBtn).toBeHidden();
+    }
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+
+    // M2: Theme switch on 100 clients must crossfade only shell surfaces and NEVER spawn mass transitions on cards or SVGs
+    const themeBtn = page
+      .locator("header button.hr-icon-btn")
+      .filter({ hasNotText: /chart/i })
+      .last();
+    await themeBtn.click();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+
+    const animStats = await page.evaluate(
+      () =>
+        new Promise<{
+          totalTransitions: number;
+          uniqueTargets: number;
+          svgTransitions: number;
+          clientListTransitions: number;
+          shellSurfaceTransitions: number;
+        }>((resolve) => {
+          requestAnimationFrame(() => {
+            const anims = document.getAnimations();
+            const transitions = anims.filter(
+              (a) =>
+                typeof CSSTransition !== "undefined" &&
+                a instanceof CSSTransition,
+            );
+            const uniqueTargets = new Set<Element>();
+            let svgTransitions = 0;
+            let clientListTransitions = 0;
+            let shellSurfaceTransitions = 0;
+            const clientList = document.querySelector(".hr-client-list");
+            const themeSwitchBtn = Array.from(
+              document.querySelectorAll("header button.hr-icon-btn"),
+            ).at(-1);
+            for (const anim of transitions) {
+              const target = (anim.effect as KeyframeEffect | null)?.target;
+              if (!(target instanceof Element)) continue;
+              uniqueTargets.add(target);
+              if (
+                (target instanceof SVGElement || target.closest("svg")) &&
+                (!themeSwitchBtn || !themeSwitchBtn.contains(target))
+              ) {
+                svgTransitions++;
+              }
+              if (clientList && clientList.contains(target)) {
+                clientListTransitions++;
+              }
+              if (
+                target === document.body ||
+                target.classList.contains("hr-theme-surface") ||
+                target.classList.contains("hr-panel")
+              ) {
+                shellSurfaceTransitions++;
+              }
+            }
+            resolve({
+              totalTransitions: transitions.length,
+              uniqueTargets: uniqueTargets.size,
+              svgTransitions,
+              clientListTransitions,
+              shellSurfaceTransitions,
+            });
+          });
+        }),
+    );
+    expect(
+      animStats.shellSurfaceTransitions,
+      "Expected shell surfaces (body/.hr-theme-surface/.hr-panel) to crossfade during theme switch",
+    ).toBeGreaterThan(0);
+    expect(
+      animStats.uniqueTargets,
+      `Theme switch animated ${animStats.uniqueTargets} distinct elements on 100 clients`,
+    ).toBeLessThanOrEqual(40);
+    expect(
+      animStats.totalTransitions,
+      `Theme switch spawned ${animStats.totalTransitions} simultaneous CSS transitions on 100 clients`,
+    ).toBeLessThanOrEqual(160);
+    expect(animStats.svgTransitions).toBe(0);
+    expect(animStats.clientListTransitions).toBe(0);
+
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            document.documentElement.classList.contains("hr-theme-transition"),
+          ),
+        { timeout: 2000 },
+      )
+      .toBe(false);
+    await setThemeCookie(page, "light", BASE_URL);
 
     errors.assertClean();
   });

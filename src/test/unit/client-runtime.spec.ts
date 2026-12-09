@@ -414,9 +414,25 @@ describe('matchesClientFilter SQL LIKE parity & complexity (F3, G1, G2)', () => 
     for (const groups of [4, 7, 9, 11, 15]) {
       const negative = compileSqlLikePattern('a%'.repeat(groups) + 'b')!;
       const positive = compileSqlLikePattern('a%'.repeat(groups))!;
+      expect(negative.tokens.length).toBeLessThanOrEqual(groups * 2 + 3);
       expect(matchSqlLike(validName, negative)).toBe(false);
       expect(matchSqlLike(validName, positive)).toBe(true);
     }
+
+    // Algorithmic scale check: 100 clients with 32-char `a` names against 15 separated wildcard groups
+    const hundredClients = Array.from({ length: 100 }, (_, idx) => ({
+      name: idx === 0 ? 'a'.repeat(32) : `${'a'.repeat(30)}${idx % 10}a`,
+      ipv4Address: `10.8.${Math.floor(idx / 250)}.${(idx % 250) + 2}`,
+      ipv6Address: `fdcc:ad94::${idx + 2}`,
+    }));
+    const batchStartedAt = performance.now();
+    const compiled15 = compileSqlLikePattern('a%'.repeat(15) + 'b')!;
+    const batchMatches = hundredClients.filter((c) =>
+      matchesClientFilter(c, compiled15)
+    );
+    const batchElapsedMs = performance.now() - batchStartedAt;
+    expect(batchMatches).toHaveLength(0);
+    expect(batchElapsedMs).toBeLessThan(50);
 
     // Extreme backtracking killer: 60 separated `%` groups against 200-char text
     // (would require ~2^60 steps in a backtracking regex engine, completes in <1ms in O(n * m) DP)

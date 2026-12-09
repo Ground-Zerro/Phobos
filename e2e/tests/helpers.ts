@@ -60,6 +60,47 @@ export interface ErrorGate {
   reset: () => void;
 }
 
+const CANCELLABLE_READ_ENDPOINTS = new Set([
+  "/api/client",
+  "/api/obfuscator-presets",
+  "/api/session",
+  "/api/information",
+]);
+
+function getAllowedLocalOrigins(): URL[] {
+  const urls = [new URL(BASE_URL)];
+  if (SETUP_BASE_URL) {
+    urls.push(new URL(SETUP_BASE_URL));
+  }
+  return urls;
+}
+
+function isKnownLocalCancellableUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  const normalized = rawUrl.startsWith("/")
+    ? `http:/${rawUrl}`
+    : rawUrl;
+  try {
+    const parsed = new URL(normalized);
+    const allowed = getAllowedLocalOrigins();
+    return (
+      allowed.some((originUrl) => originUrl.host === parsed.host) &&
+      CANCELLABLE_READ_ENDPOINTS.has(parsed.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isExpectedWebKitAbortedFetch(text: string, locUrl = ""): boolean {
+  if (!text.includes("due to access control checks")) return false;
+  if (isKnownLocalCancellableUrl(locUrl)) return true;
+  const match = text.match(
+    /(?:Fetch API cannot load\s+)?((?:https?:\/\/|\/)[^\s]+)\s+due to access control checks/i,
+  );
+  return Boolean(match && isKnownLocalCancellableUrl(match[1]));
+}
+
 export function attachErrorGate(page: Page): ErrorGate {
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
@@ -69,8 +110,8 @@ export function attachErrorGate(page: Page): ErrorGate {
 
   page.on("pageerror", (err) => {
     const msg = err.message || String(err);
-    // WebKit emits a benign cancellation error when navigation aborts an in-flight fetch
-    if (msg.includes("due to access control checks")) return;
+    // WebKit emits a benign cancellation error when navigation aborts an in-flight GET poll/init fetch
+    if (isExpectedWebKitAbortedFetch(msg)) return;
     pageErrors.push(msg);
   });
 
@@ -84,7 +125,7 @@ export function attachErrorGate(page: Page): ErrorGate {
         locUrl.includes("/api/session");
       if (
         isExpectedSessionProbe401 ||
-        text.includes("due to access control checks") ||
+        isExpectedWebKitAbortedFetch(text, locUrl) ||
         allowedConsolePatterns.some((pattern) => pattern.test(text))
       ) {
         return;
@@ -350,30 +391,45 @@ export async function measureContrastRatio(
         return null;
       };
 
-      const resolveEffectiveBg = (
-        el: Element | null,
-      ): [number, number, number] => {
+      type RGBA = [number, number, number, number];
+
+      const over = (top: RGBA, bot: RGBA): RGBA => {
+        const outA = top[3] + bot[3] * (1 - top[3]);
+        if (outA <= 0) return [0, 0, 0, 0];
+        return [
+          (top[0] * top[3] + bot[0] * bot[3] * (1 - top[3])) / outA,
+          (top[1] * top[3] + bot[1] * bot[3] * (1 - top[3])) / outA,
+          (top[2] * top[3] + bot[2] * bot[3] * (1 - top[3])) / outA,
+          outA,
+        ];
+      };
+
+      const buildLayerChain = (el: Element): Array<{ bg: RGBA; opacity: number }> => {
+        const chain: Array<{ bg: RGBA; opacity: number }> = [];
         let cur: Element | null = el;
-        const layers: Array<[number, number, number, number]> = [];
         while (cur) {
           const style = getComputedStyle(cur);
-          const rgba = parseColor(style.backgroundColor);
-          if (rgba[3] > 0) {
-            layers.push(rgba);
-            if (rgba[3] >= 0.999) break;
-          }
+          chain.unshift({
+            bg: parseColor(style.backgroundColor),
+            opacity: Math.max(0, Math.min(1, parseFloat(style.opacity) || 0)),
+          });
           cur = cur.parentElement;
         }
-        let r = 255;
-        let g = 255;
-        let b = 255;
-        for (let i = layers.length - 1; i >= 0; i--) {
-          const [lr, lg, lb, a] = layers[i];
-          r = lr * a + r * (1 - a);
-          g = lg * a + g * (1 - a);
-          b = lb * a + b * (1 - a);
-        }
-        return [r, g, b];
+        return chain;
+      };
+
+      const compositeChain = (
+        chain: Array<{ bg: RGBA; opacity: number }>,
+        leafFg: RGBA | null,
+      ): [number, number, number] => {
+        const evalLayer = (idx: number): RGBA => {
+          const { bg, opacity } = chain[idx];
+          const child = idx === chain.length - 1 ? leafFg : evalLayer(idx + 1);
+          const combined = child ? over(child, bg) : bg;
+          return [combined[0], combined[1], combined[2], combined[3] * opacity];
+        };
+        const painted = over(evalLayer(0), [255, 255, 255, 1]);
+        return [painted[0], painted[1], painted[2]];
       };
 
       const relLuminance = ([r, g, b]: [number, number, number]): number => {
@@ -398,13 +454,11 @@ export async function measureContrastRatio(
       }
 
       const fgStyle = getComputedStyle(fgEl);
-      const [fr, fg, fb, fa] = parseColor(fgStyle.color);
-      const bgRgb = resolveEffectiveBg(bgEl);
-      const fgRgb: [number, number, number] = [
-        fr * fa + bgRgb[0] * (1 - fa),
-        fg * fa + bgRgb[1] * (1 - fa),
-        fb * fa + bgRgb[2] * (1 - fa),
-      ];
+      const fgRgba = parseColor(fgStyle.color);
+      const fgChain = buildLayerChain(fgEl);
+      const bgChain = bgEl === fgEl ? fgChain : buildLayerChain(bgEl);
+      const bgRgb = compositeChain(bgChain, null);
+      const fgRgb = compositeChain(fgChain, fgRgba);
 
       const l1 = relLuminance(fgRgb);
       const l2 = relLuminance(bgRgb);
