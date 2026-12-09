@@ -48,7 +48,11 @@
               <span class="hr-pill" :class="data.online ? 'hr-pill-ok' : ''">
                 <span
                   class="hr-status-dot"
-                  :class="data.online ? 'hr-status-dot-ok animate-pulse' : ''"
+                  :class="
+                    data.online
+                      ? 'hr-status-dot-ok motion-safe:animate-pulse'
+                      : ''
+                  "
                 />
                 {{
                   data.online

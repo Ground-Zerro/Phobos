@@ -1,73 +1,45 @@
 <template>
-  <DialogRoot v-model:open="open" :modal="true">
-    <DialogPortal>
-      <DialogOverlay
-        class="fixed inset-0 z-[900] bg-[var(--scrim)] backdrop-blur-[2px]"
-      />
-      <DialogContent
-        class="hr-modal-pop fixed left-1/2 top-1/2 z-[1000] flex max-h-[88dvh] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-hr-l border border-line bg-surface-1 shadow-popover focus:outline-none"
+  <BaseDialog v-model:open="open" size="lg" :close-disabled="loading">
+    <template #title>
+      {{ $t('admin.warp.importTitle') }}
+    </template>
+
+    <template #description>
+      <div class="flex flex-col gap-3">
+        <p class="m-0 text-[13.5px] leading-relaxed text-ink-3">
+          {{ $t('admin.warp.importDesc') }}
+        </p>
+
+        <BaseTextArea
+          v-model="configText"
+          class="h-72 w-full resize-none font-mono text-xs"
+          :disabled="loading || fetching"
+        />
+
+        <p
+          v-if="errorMsg"
+          class="rounded-hr-s border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-ink"
+        >
+          {{ errorMsg }}
+        </p>
+      </div>
+    </template>
+
+    <template #actions>
+      <DialogClose as-child>
+        <BaseButton variant="ghost" :disabled="loading" @click="onCancel">
+          {{ $t('dialog.cancel') }}
+        </BaseButton>
+      </DialogClose>
+      <BaseButton
+        variant="primary"
+        :disabled="loading || fetching || !configText.trim()"
+        @click="apply"
       >
-        <div
-          class="flex items-center justify-between gap-3 border-b border-line px-6 py-4"
-        >
-          <DialogTitle class="m-0 text-[17px] font-semibold text-ink-1">
-            {{ $t('admin.warp.importTitle') }}
-          </DialogTitle>
-          <DialogClose as-child>
-            <button
-              type="button"
-              class="hr-icon-action"
-              :disabled="loading"
-              :aria-label="$t('general.close')"
-              @click="onCancel"
-            >
-              <IconsClose class="size-4" />
-            </button>
-          </DialogClose>
-        </div>
-
-        <div
-          class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5"
-        >
-          <DialogDescription
-            class="m-0 text-[13.5px] leading-relaxed text-ink-3"
-          >
-            {{ $t('admin.warp.importDesc') }}
-          </DialogDescription>
-
-          <BaseTextArea
-            v-model="configText"
-            class="h-72 w-full resize-none font-mono text-xs"
-            :disabled="loading || fetching"
-          />
-
-          <p
-            v-if="errorMsg"
-            class="rounded-hr-s border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-ink"
-          >
-            {{ errorMsg }}
-          </p>
-        </div>
-
-        <div
-          class="flex flex-wrap items-center justify-end gap-2.5 border-t border-line bg-surface-2/60 px-6 py-4"
-        >
-          <DialogClose as-child>
-            <BaseButton variant="ghost" :disabled="loading" @click="onCancel">
-              {{ $t('dialog.cancel') }}
-            </BaseButton>
-          </DialogClose>
-          <BaseButton
-            variant="primary"
-            :disabled="loading || fetching || !configText.trim()"
-            @click="apply"
-          >
-            {{ loading ? $t('general.loading') : $t('admin.warp.importApply') }}
-          </BaseButton>
-        </div>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+        {{ loading ? $t('general.loading') : $t('admin.warp.importApply') }}
+      </BaseButton>
+    </template>
+  </BaseDialog>
 </template>
 
 <script setup lang="ts">

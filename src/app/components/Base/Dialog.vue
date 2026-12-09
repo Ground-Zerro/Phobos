@@ -30,6 +30,7 @@
             <button
               type="button"
               class="hr-icon-action"
+              :disabled="closeDisabled"
               :aria-label="$t('general.close')"
             >
               <IconsClose class="size-4" />
@@ -44,6 +45,7 @@
             <button
               type="button"
               class="hr-icon-action"
+              :disabled="closeDisabled"
               :aria-label="$t('general.close')"
             >
               <IconsClose class="size-4" />
@@ -81,8 +83,14 @@ withDefaults(
     triggerClass?: string;
     triggerAriaLabel?: string;
     size?: keyof typeof SIZE_CLASSES;
+    closeDisabled?: boolean;
   }>(),
-  { triggerClass: undefined, triggerAriaLabel: undefined, size: 'md' }
+  {
+    triggerClass: undefined,
+    triggerAriaLabel: undefined,
+    size: 'md',
+    closeDisabled: false,
+  }
 );
 
 const open = defineModel<boolean>('open', { default: false });

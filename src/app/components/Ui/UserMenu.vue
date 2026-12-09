@@ -3,9 +3,13 @@
     <DropdownMenuTrigger as-child>
       <button
         type="button"
+        :aria-label="menuLabel"
         class="inline-flex h-[38px] items-center gap-2 rounded-full border border-line bg-surface-1 pl-1 pr-3 text-xs font-semibold text-ink-2 transition-colors hover:border-line-strong hover:bg-surface-3 hover:text-ink-1"
       >
-        <BaseAvatar class="h-7 w-7 border-0 bg-accent-soft text-accent-ink">
+        <BaseAvatar
+          aria-hidden="true"
+          class="h-7 w-7 border-0 bg-accent-soft text-accent-ink"
+        >
           {{ fallbackName }}
         </BaseAvatar>
         <span class="max-w-[110px] truncate max-sm:hidden">
@@ -84,24 +88,15 @@
 
 <script setup lang="ts">
 const authStore = useAuthStore();
+const { t } = useI18n();
 const toggleState = ref(false);
+const submit = useLogout();
 
-const _submit = useSubmit(
-  '/api/session',
-  {
-    method: 'delete',
-  },
-  {
-    revert: async () => {
-      await navigateTo('/login');
-    },
-    noSuccessToast: true,
-  }
+const menuLabel = computed(() =>
+  authStore.userData?.name
+    ? `${t('layout.accountMenu')}: ${authStore.userData.name}`
+    : t('layout.accountMenu')
 );
-
-function submit() {
-  return _submit(undefined);
-}
 
 const fallbackName = computed(() => {
   return authStore.userData?.name

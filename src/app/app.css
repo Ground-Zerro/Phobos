@@ -534,6 +534,12 @@
   animation: hr-modal-pop 0.16s ease;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .hr-modal-pop {
+    animation: none;
+  }
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }

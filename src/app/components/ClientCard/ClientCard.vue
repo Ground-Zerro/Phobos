@@ -10,7 +10,7 @@
         <ClientCardAvatar :client="client" />
 
         <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div class="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
             <ClientCardName :client="client" />
             <span
               class="hr-pill h-[20px] px-2 text-[10.5px]"
@@ -20,8 +20,8 @@
               {{ isSocks5 ? 'SOCKS5' : 'WireGuard' }}
             </span>
             <span
-              class="hr-pill h-[20px] px-2 text-[10.5px]"
-              :title="$t('client.preset')"
+              class="hr-pill h-auto min-h-[20px] min-w-0 max-w-full whitespace-normal px-2 py-0.5 text-[10.5px] leading-tight [overflow-wrap:anywhere]"
+              :title="`${$t('client.preset')}: ${client.preset.name}`"
             >
               {{ client.preset.name }}
             </span>

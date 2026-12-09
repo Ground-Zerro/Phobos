@@ -5,12 +5,12 @@
     :title="$t('client.lastSeen') + $d(new Date(client.latestHandshakeAt))"
   >
     <span class="text-ink-4" aria-hidden="true">·</span>
-    <span>{{ timeago(new Date(client.latestHandshakeAt)) }}</span>
+    <span>{{ formatTimeAgo(new Date(client.latestHandshakeAt), locale) }}</span>
   </span>
 </template>
 
 <script setup lang="ts">
-import { format as timeago } from 'timeago.js';
+const { locale } = useI18n();
 
 defineProps<{
   client: LocalClient;

@@ -9,10 +9,10 @@
       class="pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5"
     >
       <span
-        class="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60"
+        class="absolute inline-flex h-full w-full rounded-full bg-success opacity-60 motion-safe:animate-ping motion-reduce:opacity-35"
       />
       <span
-        class="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60 [animation-delay:0.6s]"
+        class="absolute inline-flex h-full w-full rounded-full bg-success opacity-60 [animation-delay:0.6s] motion-safe:animate-ping motion-reduce:hidden"
       />
     </span>
 
@@ -65,5 +65,12 @@ const active = computed(
 .peer-dot-leave-to {
   transform: scale(0);
   opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peer-dot-enter-active,
+  .peer-dot-leave-active {
+    transition: none;
+  }
 }
 </style>
