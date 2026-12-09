@@ -6,9 +6,6 @@ export default defineNuxtConfig({
     compatibilityVersion: 4,
   },
   compatibilityDate: '2026-02-06',
-  app: {
-    pageTransition: { name: 'hr-page' },
-  },
   devtools: { enabled: true },
   modules: [
     '@nuxtjs/i18n',

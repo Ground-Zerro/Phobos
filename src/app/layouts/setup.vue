@@ -18,7 +18,9 @@
             {{ $t('setup.welcome') }}
           </h2>
 
-          <slot />
+          <div :key="route.path" class="hr-page-enter">
+            <slot />
+          </div>
 
           <div class="pt-4">
             <UiStepProgress :step="step" :total-steps="SETUP_TOTAL_STEPS" />

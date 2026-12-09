@@ -700,20 +700,20 @@
   transition: transform var(--motion-base) var(--ease-spring);
 }
 
-/* Vue page transitions: instant zero-latency exit + smooth 180ms enter glide */
-.hr-page-enter-active {
-  transition:
-    opacity var(--motion-base) var(--ease-out),
-    transform var(--motion-base) var(--ease-out);
+/* Page enter glide: synchronous swap (zero overlap, zero mount delay) */
+@keyframes hr-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.hr-page-leave-active {
-  display: none;
-}
-
-.hr-page-enter-from {
-  opacity: 0;
-  transform: translateY(4px);
+.hr-page-enter {
+  animation: hr-page-enter var(--motion-base) var(--ease-out);
 }
 
 /* Smooth CSS-grid expand / collapse without layout jumps */
@@ -790,12 +790,11 @@ html.hr-theme-transition *::after {
   .hr-overlay,
   .hr-modal-pop,
   .hr-popover,
-  .hr-toast {
+  .hr-toast,
+  .hr-page-enter {
     animation: none !important;
   }
 
-  .hr-page-enter-active,
-  .hr-page-leave-active,
   .hr-expand-enter-active,
   .hr-expand-leave-active,
   .hr-fade-scale-enter-active,

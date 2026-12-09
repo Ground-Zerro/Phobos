@@ -46,7 +46,9 @@
         </PanelHeadTitle>
       </PanelHead>
       <PanelBody>
-        <NuxtPage />
+        <div :key="route.path" class="hr-page-enter">
+          <NuxtPage />
+        </div>
       </PanelBody>
     </Panel>
   </div>

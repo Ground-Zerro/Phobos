@@ -76,7 +76,10 @@
         </nav>
 
         <div class="min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-7 lg:px-9">
-          <div class="mx-auto w-full max-w-[1140px]">
+          <div
+            :key="pageTransitionKey"
+            class="hr-page-enter mx-auto w-full max-w-[1140px]"
+          >
             <slot />
           </div>
         </div>
@@ -90,7 +93,10 @@
         <HeaderLangSelector />
         <HeaderThemeSwitch />
       </header>
-      <div class="flex flex-1 flex-col justify-center px-4 pb-10">
+      <div
+        :key="route.path"
+        class="hr-page-enter flex flex-1 flex-col justify-center px-4 pb-10"
+      >
         <slot />
       </div>
       <UiFooter />
@@ -115,6 +121,9 @@ const isClientsRoute = computed(
 );
 const isAdminRoute = computed(() => route.path.startsWith('/admin'));
 const isMeRoute = computed(() => route.path === '/me');
+const pageTransitionKey = computed(() =>
+  isAdminRoute.value ? '/admin' : route.path
+);
 
 const logout = useLogout();
 </script>
