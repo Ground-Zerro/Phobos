@@ -1,0 +1,205 @@
+import { describe, expect, test } from 'vitest';
+import {
+  advanceClientRuntime,
+  clientSeriesKey,
+  computeCounterRate,
+  matchesClientFilter,
+  TRANSFER_HISTORY_LENGTH,
+  type ClientRuntimeInput,
+} from '../../app/utils/clientRuntime';
+import { formatTimeAgo, resolveTimeagoLocale } from '../../app/utils/timeago';
+
+function makeClient(
+  overrides: Partial<ClientRuntimeInput> = {}
+): ClientRuntimeInput {
+  return {
+    enabled: true,
+    publicKey: 'wg-pub-key-1',
+    socks5Login: null,
+    transferRx: 0,
+    transferTx: 0,
+    preset: { id: 1, mode: 'WIREGUARD' },
+    ...overrides,
+  };
+}
+
+describe('computeCounterRate (D1 & D2)', () => {
+  test('normalizes delta bytes by actual elapsed time across multi-second and sub-second intervals', () => {
+    // Baseline at t = 1000ms
+    const s1 = computeCounterRate(null, null, 1000, 1000);
+    expect(s1).toEqual({ sample: { bytes: 1000, sampledAt: 1000 }, rate: 0 });
+
+    // +4000 bytes over 2.0s => 2000 B/s (not 4000 B/s)
+    const s2 = computeCounterRate(s1.sample, s1.rate, 5000, 3000);
+    expect(s2).toEqual({
+      sample: { bytes: 5000, sampledAt: 3000 },
+      rate: 2000,
+    });
+
+    // +500 bytes over 250ms (e.g. refresh right after mutation) => 2000 B/s
+    const s3 = computeCounterRate(s2.sample, s2.rate, 5500, 3250);
+    expect(s3).toEqual({
+      sample: { bytes: 5500, sampledAt: 3250 },
+      rate: 2000,
+    });
+
+    // Delayed response / skipped poll tick: +7000 bytes over 3.5s => 2000 B/s
+    const s4 = computeCounterRate(s3.sample, s3.rate, 12500, 6750);
+    expect(s4).toEqual({
+      sample: { bytes: 12500, sampledAt: 6750 },
+      rate: 2000,
+    });
+  });
+
+  test('never divides by zero when timestamp does not advance', () => {
+    const s1 = computeCounterRate(null, null, 1000, 5000);
+    const s2 = computeCounterRate(s1.sample, s1.rate, 2000, 5000);
+    expect(s2.rate).toBe(0);
+    expect(Number.isFinite(s2.rate)).toBe(true);
+    expect(s2.sample).toEqual({ bytes: 1000, sampledAt: 5000 });
+  });
+
+  test('handles missing counters (null) without resetting baseline to 0 (D2: 1000 -> null -> 1050)', () => {
+    const s1 = computeCounterRate(null, null, 1000, 0);
+    expect(s1.rate).toBe(0);
+
+    // Missing runtime sample: rate becomes null, previous valid sample preserved
+    const s2 = computeCounterRate(s1.sample, s1.rate, null, 1000);
+    expect(s2.rate).toBeNull();
+    expect(s2.sample).toEqual({ bytes: 1000, sampledAt: 0 });
+
+    // Recovery after 2s gap: +50 bytes / 2s => 25 B/s (never 1050 B/s spike)
+    const s3 = computeCounterRate(s2.sample, s2.rate, 1050, 2000);
+    expect(s3.rate).toBe(25);
+    expect(s3.sample).toEqual({ bytes: 1050, sampledAt: 2000 });
+  });
+
+  test('treats initial null -> value as baseline (0 B/s) rather than spike', () => {
+    const s1 = computeCounterRate(null, null, null, 0);
+    expect(s1).toEqual({ sample: null, rate: null });
+
+    const s2 = computeCounterRate(s1.sample, s1.rate, 1050, 1000);
+    expect(s2).toEqual({ sample: { bytes: 1050, sampledAt: 1000 }, rate: 0 });
+  });
+
+  test('distinguishes genuine 0 counter from null and handles real counter resets', () => {
+    const s1 = computeCounterRate(null, null, 0, 0);
+    expect(s1.rate).toBe(0);
+
+    const s2 = computeCounterRate(s1.sample, s1.rate, 500, 1000);
+    expect(s2.rate).toBe(500);
+
+    // Counter drops (peer/obfuscator restarted): re-baseline cleanly with 0 B/s
+    const s3 = computeCounterRate(s2.sample, s2.rate, 120, 2000);
+    expect(s3).toEqual({ sample: { bytes: 120, sampledAt: 2000 }, rate: 0 });
+
+    // Subsequent growth after reset calculates rate normally
+    const s4 = computeCounterRate(s3.sample, s3.rate, 420, 3000);
+    expect(s4.rate).toBe(300);
+  });
+});
+
+describe('advanceClientRuntime', () => {
+  test('tracks both RX and TX for WireGuard and SOCKS5 and records null gaps in chart series', () => {
+    const s5Base = makeClient({
+      preset: { id: 2, mode: 'SOCKS5' },
+      socks5Login: 's5user1',
+      transferRx: 2000,
+      transferTx: 4000,
+    });
+
+    const r1 = advanceClientRuntime(undefined, s5Base, 0, true);
+    expect(r1.transferRxCurrent).toBe(0);
+    expect(r1.transferTxCurrent).toBe(0);
+    expect(r1.transferRxHistory).toHaveLength(TRANSFER_HISTORY_LENGTH);
+
+    // Missing SOCKS5 stats tick
+    const r2 = advanceClientRuntime(
+      r1,
+      { ...s5Base, transferRx: null, transferTx: null },
+      1000,
+      true
+    );
+    expect(r2.transferRxCurrent).toBeNull();
+    expect(r2.transferTxCurrent).toBeNull();
+    expect(r2.transferRxSeries[0]!.data.at(-1)).toBeNull();
+    expect(r2.transferTxSeries[0]!.data.at(-1)).toBeNull();
+
+    // Recovered tick at t = 2000ms: +100 RX / 2s = 50 B/s, +400 TX / 2s = 200 B/s
+    const r3 = advanceClientRuntime(
+      r2,
+      { ...s5Base, transferRx: 2100, transferTx: 4400 },
+      2000,
+      true
+    );
+    expect(r3.transferRxCurrent).toBe(50);
+    expect(r3.transferTxCurrent).toBe(200);
+    expect(r3.transferRxSeries[0]!.data.at(-2)).toBeNull();
+    expect(r3.transferRxSeries[0]!.data.at(-1)).toBe(50);
+    expect(r3.transferTxSeries[0]!.data.at(-1)).toBe(200);
+  });
+
+  test('starts a fresh series on protocol mode switch, peer identity change, or disable/enable', () => {
+    const wg = makeClient({ transferRx: 10_000, transferTx: 20_000 });
+    const r1 = advanceClientRuntime(undefined, wg, 0, true);
+    const r2 = advanceClientRuntime(
+      r1,
+      { ...wg, transferRx: 12_000, transferTx: 24_000 },
+      1000,
+      true
+    );
+    expect(r2.transferRxCurrent).toBe(2000);
+    expect(r2.transferTxCurrent).toBe(4000);
+
+    // Mode switches to SOCKS5 -> must re-baseline cleanly
+    const s5 = makeClient({
+      preset: { id: 2, mode: 'SOCKS5' },
+      socks5Login: 's5login',
+      transferRx: 50_000,
+      transferTx: 80_000,
+    });
+    expect(clientSeriesKey(s5)).not.toBe(clientSeriesKey(wg));
+    const r3 = advanceClientRuntime(r2, s5, 2000, true);
+    expect(r3.transferRxCurrent).toBe(0);
+    expect(r3.transferTxCurrent).toBe(0);
+    expect(r3.transferRxSeries[0]!.data.every((v) => v === 0)).toBe(true);
+
+    // Rotating SOCKS5 login also resets the series
+    const s5Rotated = { ...s5, socks5Login: 's5login-new', transferTx: 99_000 };
+    const r4 = advanceClientRuntime(r3, s5Rotated, 3000, false);
+    expect(r4.transferTxCurrent).toBe(0);
+  });
+});
+
+describe('matchesClientFilter', () => {
+  const client = {
+    name: 'Laptop-Office',
+    ipv4Address: '10.8.0.15',
+    ipv6Address: 'fdcc:ad94::15',
+  };
+
+  test('matches name, IPv4, and IPv6 case-insensitively', () => {
+    expect(matchesClientFilter(client, '')).toBe(true);
+    expect(matchesClientFilter(client, '   ')).toBe(true);
+    expect(matchesClientFilter(client, 'office')).toBe(true);
+    expect(matchesClientFilter(client, '10.8.0.15')).toBe(true);
+    expect(matchesClientFilter(client, 'FDCC:AD94')).toBe(true);
+    expect(matchesClientFilter(client, 'nonexistent')).toBe(false);
+  });
+});
+
+describe('timeago locale formatting (S3)', () => {
+  test('maps Phobos locales and formats localized relative timestamps', () => {
+    expect(resolveTimeagoLocale('en')).toBe('en_US');
+    expect(resolveTimeagoLocale('ru')).toBe('ru');
+    expect(resolveTimeagoLocale('zh-CN')).toBe('zh_CN');
+    expect(resolveTimeagoLocale('zh-HK')).toBe('zh-HK');
+    expect(resolveTimeagoLocale('unknown')).toBe('en_US');
+
+    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+    expect(formatTimeAgo(fiveMinAgo, 'en')).toContain('minute');
+    expect(formatTimeAgo(fiveMinAgo, 'ru')).toContain('мин');
+    expect(formatTimeAgo(fiveMinAgo, 'zh-CN')).toContain('分钟');
+    expect(formatTimeAgo(fiveMinAgo, 'de')).toContain('Minuten');
+  });
+});
