@@ -21,8 +21,13 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await setLocaleCookie(page, "en", BASE_URL);
     await loginAsAdmin(page);
 
-    let pollTick = 0;
     let totalClientRequests = 0;
+    let phase: "baseline" | "rate" | "null-gap" | "recovered" = "baseline";
+    let phaseTicks = 0;
+    let lastWgTx = 500_000_000;
+    let lastWgRx = 100_000_000;
+    let lastS5Tx = 80_000_000;
+    let lastS5Rx = 20_000_000;
     const filterParamCalls: string[] = [];
     let expireHandshakes = false;
     const baseClients = buildDeterministicClients(new Date().toISOString());
@@ -34,10 +39,20 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
         return;
       }
       totalClientRequests++;
-      pollTick++;
+      phaseTicks++;
       const filter = (url.searchParams.get("filter") || "").trim();
       if (filter) {
         filterParamCalls.push(filter);
+      }
+
+      if (phase === "rate") {
+        lastWgTx += 2500;
+        lastWgRx += 750;
+        lastS5Tx += 500;
+        lastS5Rx += 250;
+      } else if (phase === "recovered") {
+        lastWgTx += 100;
+        lastWgRx += 40;
       }
 
       const staleIso = new Date(Date.now() - 4 * 60 * 1000).toISOString();
@@ -48,32 +63,13 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
         if (!c.enabled) return base;
         const isWg = c.preset.mode === "WIREGUARD";
 
-        // Tick 1: baseline totals (500 MB + 80 MB = 580 MB down; 100 MB + 20 MB = 120 MB up)
-        if (pollTick === 1) {
-          return base;
+        if (phase === "null-gap" && isWg) {
+          return { ...base, transferTx: null, transferRx: null };
         }
-        // Tick 2: +3000 B down (+2500 WG + 500 S5), +1000 B up (+750 WG + 250 S5)
-        if (pollTick === 2) {
-          return {
-            ...base,
-            transferTx: c.transferTx + (isWg ? 2500 : 500),
-            transferRx: c.transferRx + (isWg ? 750 : 250),
-          };
-        }
-        // Tick 3 (D2): WG counters temporarily missing (null)
-        if (pollTick === 3 && isWg) {
-          return {
-            ...base,
-            transferTx: null,
-            transferRx: null,
-          };
-        }
-        // Tick 4+ (D2): WG counters recover with +100 B over Tick 2 (must NEVER spike to 500 MB/s)
-        const extraTicks = Math.max(0, pollTick - 3);
         return {
           ...base,
-          transferTx: c.transferTx + (isWg ? 2500 + extraTicks * 100 : 500),
-          transferRx: c.transferRx + (isWg ? 750 + extraTicks * 40 : 250),
+          transferTx: isWg ? lastWgTx : lastS5Tx,
+          transferRx: isWg ? lastWgRx : lastS5Rx,
         };
       });
 
@@ -92,15 +88,25 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     const summarySection = page.locator("main > section").first();
     const statCards = summarySection.locator("> div");
 
-    // Wait for tick 2 so time-normalized rates become non-zero (KB/s range, not 0 B/s)
+    // Advance to rate phase (+3000 B/s down, +1000 B/s up) and assert KB/s rate
+    phase = "rate";
+    phaseTicks = 0;
     await expect(statCards.nth(2)).toContainText(/KB\/s/, { timeout: 10_000 });
     await expect(statCards.nth(3)).toContainText(/(?:B|KB)\/s/);
     await expect(statCards.nth(3)).not.toContainText("0 B/s");
 
-    // Wait through tick 3 (null gap) and tick 4 (recovery) — rate must stay in B/s or low KB/s, NEVER MB/s spike (D2)
-    await expect.poll(() => pollTick, { timeout: 10_000 }).toBeGreaterThanOrEqual(4);
+    // D2: Trigger null counter gap for WG peer, wait for at least 1 tick, then recover with +100 B/tick
+    phase = "null-gap";
+    phaseTicks = 0;
+    await expect.poll(() => phaseTicks, { timeout: 6000 }).toBeGreaterThanOrEqual(1);
+
+    phase = "recovered";
+    phaseTicks = 0;
+    await expect.poll(() => phaseTicks, { timeout: 6000 }).toBeGreaterThanOrEqual(2);
+    // Recovered rate must remain small (B/s), NEVER a 500 MB/s spike
     await expect(statCards.nth(2)).not.toContainText("MB/s");
     await expect(statCards.nth(3)).not.toContainText("MB/s");
+    await expect(statCards.nth(2)).toContainText(/B\/s/);
 
     // 1. Exact numerical StatStrip assertions:
     // Total=3, Enabled=2/3, Online=2 (disabled-stale-peer excluded), WG 1/2 · S5 1/1
@@ -396,10 +402,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
-    const activeLabel = await page.evaluate(
-      () => document.activeElement?.getAttribute("aria-label") || "",
-    );
-    expect(activeLabel).toMatch(/account menu:/i);
+    await expect(userMenuBtn).toBeFocused();
 
     // D7: prefers-reduced-motion: reduce disables ping, pulse, and dialog pop animations
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -435,8 +438,20 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await errors.allowErrors(
       [/status of 401/i, /Failed to load resource/i],
       async () => {
+        await page.route("**/api/session", async (route) => {
+          if (route.request().method() === "GET") {
+            await route.fulfill({
+              status: 401,
+              contentType: "application/json",
+              body: JSON.stringify({ message: "Not authenticated" }),
+            });
+            return;
+          }
+          await route.continue();
+        });
         mode = "fail-401";
         await expect(page).toHaveURL(/\/login$/, { timeout: 6000 });
+        await page.unroute("**/api/session");
       },
     );
 

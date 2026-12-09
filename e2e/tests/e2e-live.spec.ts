@@ -472,21 +472,28 @@ test.describe.serial("Live production E2E flows", () => {
       "E2E_CLIENT_USERNAME is not set — skipping live server-side RBAC & same-tab isolation test",
     );
 
-    // 1. Seed an admin-owned client
+    // 1. Seed an admin-owned client (idempotent across retries)
     const adminCtx = await browser.newContext({ ignoreHTTPSErrors: true });
     const adminPage = await adminCtx.newPage();
     let adminClientId = 0;
     try {
       await loginAsAdmin(adminPage);
-      const created = await adminPage.request.post(`${BASE_URL}/api/client`, {
-        data: { name: "e2e-admin-private", expiresAt: null, presetId: null },
-      });
-      expect(created.ok()).toBeTruthy();
-      const all = (await (
+      let all = (await (
         await adminPage.request.get(`${BASE_URL}/api/client`)
       ).json()) as Array<{ id: number; name: string }>;
       adminClientId =
         all.find((c) => c.name === "e2e-admin-private")?.id ?? 0;
+      if (!adminClientId) {
+        const created = await adminPage.request.post(`${BASE_URL}/api/client`, {
+          data: { name: "e2e-admin-private", expiresAt: null, presetId: null },
+        });
+        expect(created.ok()).toBeTruthy();
+        all = (await (
+          await adminPage.request.get(`${BASE_URL}/api/client`)
+        ).json()) as Array<{ id: number; name: string }>;
+        adminClientId =
+          all.find((c) => c.name === "e2e-admin-private")?.id ?? 0;
+      }
       expect(adminClientId).toBeGreaterThan(0);
     } finally {
       await adminCtx.close();
@@ -506,26 +513,42 @@ test.describe.serial("Live production E2E flows", () => {
       // Logout via SPA in the same tab
       await page.getByRole("button", { name: /logout/i }).first().click();
       await expect(page).toHaveURL(/\/login$/);
+      await expect(page.locator("#login-username")).toBeVisible();
 
       // Delay viewer's first /api/client request to verify admin data never flashes during loading
       let releaseFirstClientFetch!: () => void;
       const firstFetchGate = new Promise<void>((resolve) => {
         releaseFirstClientFetch = resolve;
       });
+      let finishFirstRoute!: () => void;
+      const firstRouteDone = new Promise<void>((resolve) => {
+        finishFirstRoute = resolve;
+      });
       let interceptedFirst = false;
 
-      await page.route("**/api/client**", async (route) => {
+      const delayedClientHandler = async (
+        route: Parameters<Parameters<typeof page.route>[1]>[0],
+      ) => {
         const url = new URL(route.request().url());
         if (url.pathname === "/api/client" && !interceptedFirst) {
           interceptedFirst = true;
           await firstFetchGate;
+          try {
+            await route.continue();
+          } finally {
+            finishFirstRoute();
+          }
+          return;
         }
         await route.continue();
-      });
+      };
+      await page.route("**/api/client**", delayedClientHandler);
 
       await page.locator("#login-username").fill(CLIENT_USERNAME);
       await page.locator("#login-password").fill(CLIENT_PASSWORD);
-      await page.locator('button[type="submit"]').click();
+      const viewerLoginBtn = page.locator('button[type="submit"]');
+      await expect(viewerLoginBtn).toBeEnabled();
+      await viewerLoginBtn.click();
       await expect(page).toHaveURL(BASE_ROOT_RE, { timeout: 25_000 });
 
       // While viewer's first /api/client is still in flight, admin's client MUST NOT appear
@@ -534,7 +557,8 @@ test.describe.serial("Live production E2E flows", () => {
       await expect(page.getByText("Loading...")).toBeVisible();
 
       releaseFirstClientFetch();
-      await page.unroute("**/api/client**");
+      await firstRouteDone;
+      await page.unroute("**/api/client**", delayedClientHandler);
 
       // After viewer's fetch finishes, admin's client still must not appear
       await expect(page.locator('nav a[href="/admin"]')).toHaveCount(0);
@@ -600,14 +624,17 @@ test.describe.serial("Live production E2E flows", () => {
       // Logout and sign back in with TOTP required
       await page.getByRole("button", { name: /logout/i }).first().click();
       await expect(page).toHaveURL(/\/login$/);
+      await expect(page.locator("#login-username")).toBeVisible();
 
       await page.locator("#login-username").fill(CLIENT_USERNAME);
       await page.locator("#login-password").fill(CLIENT_PASSWORD);
+      await expect(page.locator('button[type="submit"]')).toBeEnabled();
       await page.locator('button[type="submit"]').click();
       await expect(page.locator("#login-totp")).toBeVisible({ timeout: 10_000 });
 
       await page.locator("#login-password").fill(CLIENT_PASSWORD);
       await page.locator("#login-totp").fill(generateTotpCode(totpSecret));
+      await expect(page.locator('button[type="submit"]')).toBeEnabled();
       await page.locator('button[type="submit"]').click();
       await expect(page).toHaveURL(BASE_ROOT_RE, { timeout: 25_000 });
 
@@ -623,10 +650,13 @@ test.describe.serial("Live production E2E flows", () => {
       // 5. Same-tab failure check: Logout -> fail first /api/client on re-login -> error UI, zero stale leak (R2 + D4)
       await page.getByRole("button", { name: /logout/i }).first().click();
       await expect(page).toHaveURL(/\/login$/);
+      await expect(page.locator("#login-username")).toBeVisible();
       await errors.allowErrors(
         [/status of 500/i, /Failed to load resource/i],
         async () => {
-          await page.route("**/api/client**", async (route) => {
+          const failClientHandler = async (
+            route: Parameters<Parameters<typeof page.route>[1]>[0],
+          ) => {
             const url = new URL(route.request().url());
             if (url.pathname === "/api/client") {
               await route.fulfill({
@@ -637,14 +667,16 @@ test.describe.serial("Live production E2E flows", () => {
               return;
             }
             await route.continue();
-          });
+          };
+          await page.route("**/api/client**", failClientHandler);
           await page.locator("#login-username").fill(CLIENT_USERNAME);
           await page.locator("#login-password").fill(CLIENT_PASSWORD);
+          await expect(page.locator('button[type="submit"]')).toBeEnabled();
           await page.locator('button[type="submit"]').click();
           await expect(page).toHaveURL(BASE_ROOT_RE, { timeout: 25_000 });
           await expect(page.locator('[role="alert"]')).toBeVisible();
           await expect(page.getByText("e2e-admin-private")).toHaveCount(0);
-          await page.unroute("**/api/client**");
+          await page.unroute("**/api/client**", failClientHandler);
         },
         { allow5xx: true },
       );
