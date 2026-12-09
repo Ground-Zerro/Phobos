@@ -125,7 +125,7 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
     await expect.poll(() => phaseTicks, { timeout: 6000 }).toBeGreaterThanOrEqual(1);
     await expect(statCards.nth(2)).not.toContainText("MB/s");
     await expect(statCards.nth(3)).not.toContainText("MB/s");
-    await expect(statCards.nth(2)).toContainText(/\b\d+\s*B\/s/);
+    await expect(statCards.nth(2)).toContainText(/(?:50|100)\s*B\/s/);
 
     // 1. Exact numerical StatStrip assertions:
     // Total=3, Enabled=2/3, Online=2 (disabled-stale-peer excluded), WG 1/2 · S5 1/1
@@ -389,12 +389,13 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
         await expect(page.getByText("Loading...")).toHaveCount(0);
         await expect(alert.getByRole("button", { name: /retry/i })).toBeDisabled();
 
-        // Release slow retry, then recover via manual Retry button
-        mode = "ok";
+        // Release slow retry as 500 so alert stays visible & Retry re-enables, then recover via manual Retry click
+        mode = "fail-500";
         releaseSlowRetry?.();
         await expect(
           alert.getByRole("button", { name: /retry/i }),
         ).toBeEnabled();
+        mode = "ok";
         await alert.getByRole("button", { name: /retry/i }).click();
         await expect(
           page.getByText("client_with_very_long_32char_nam", { exact: true }),
