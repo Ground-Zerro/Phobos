@@ -3,7 +3,7 @@
     v-for="(e, i) in count"
     :key="i"
     :class="[
-      'grid grid-cols-[auto_1fr_auto] items-start gap-x-3 rounded-hr-m border border-line bg-surface-1 p-3.5 text-ink-1 shadow-popover data-[swipe=cancel]:translate-x-0 data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)]',
+      'hr-toast grid grid-cols-[auto_1fr_auto] items-start gap-x-3 rounded-hr-m border border-line bg-surface-1 p-3.5 text-ink-1 shadow-popover data-[swipe=cancel]:translate-x-0 data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)]',
       {
         'border-l-4 border-l-success': e.type === 'success',
         'border-l-4 border-l-danger': e.type === 'error',

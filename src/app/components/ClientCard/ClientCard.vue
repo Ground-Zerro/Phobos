@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative flex flex-col gap-3 px-4 py-3.5 sm:px-6 sm:py-4"
+    class="relative flex flex-col gap-3 px-4 py-3.5 transition-opacity duration-200 motion-reduce:transition-none sm:px-6 sm:py-4"
     :class="{ 'opacity-70': !client.enabled }"
   >
     <div
@@ -62,7 +62,13 @@
       </div>
     </div>
 
-    <ClientCardCharts v-if="globalStore.uiShowCharts" :client="client" />
+    <Transition name="hr-expand">
+      <div v-if="globalStore.uiShowCharts" class="hr-expand-wrap">
+        <div class="hr-expand-inner">
+          <ClientCardCharts :client="client" />
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
 

@@ -1,7 +1,9 @@
 <template>
   <BaseButton variant="fill" @click="toggleSort">
-    <IconsArrowDown v-if="globalStore.sortClient === true" class="size-4" />
-    <IconsArrowUp v-else class="size-4" />
+    <IconsArrowDown
+      class="size-4 transition-transform duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
+      :class="{ 'rotate-180': !globalStore.sortClient }"
+    />
     <span>{{ $t('client.sort') }}</span>
   </BaseButton>
 </template>

@@ -1,17 +1,19 @@
 <template>
   <SelectRoot v-model="selectedLocale">
     <SelectTrigger
-      class="hr-pill-btn h-[38px] gap-1.5 px-2.5 text-xs sm:px-3"
+      class="hr-pill-btn group h-[38px] gap-1.5 px-2.5 text-xs sm:px-3"
       :aria-label="$t('layout.selectLanguage')"
     >
       <IconsLanguage class="size-4 text-ink-3" />
       <SelectValue class="max-xs:hidden" />
-      <IconsArrowDown class="size-3 text-ink-4" />
+      <IconsArrowDown
+        class="size-3 text-ink-4 transition-transform duration-200 ease-[var(--ease-spring)] group-data-[state=open]:rotate-180 motion-reduce:transition-none"
+      />
     </SelectTrigger>
 
     <SelectPortal>
       <SelectContent
-        class="z-[950] max-h-72 min-w-44 overflow-hidden rounded-hr-m border border-line bg-surface-1 shadow-popover"
+        class="hr-popover z-[950] max-h-72 min-w-44 overflow-hidden rounded-hr-m border border-line bg-surface-1 shadow-popover"
         position="popper"
         :side-offset="6"
       >

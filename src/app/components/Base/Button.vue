@@ -2,7 +2,7 @@
   <component
     :is="as"
     :class="[
-      'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-all duration-150 ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:pointer-events-none disabled:opacity-50 motion-safe:active:scale-[0.98]',
       SIZE_CLASSES[size],
       VARIANT_CLASSES[variant],
     ]"

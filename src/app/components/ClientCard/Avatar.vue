@@ -57,8 +57,8 @@ const active = computed(
 .peer-dot-enter-active,
 .peer-dot-leave-active {
   transition:
-    transform 0.3s ease,
-    opacity 0.3s ease;
+    transform var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out);
 }
 
 .peer-dot-enter-from,

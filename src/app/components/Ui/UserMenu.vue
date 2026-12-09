@@ -4,7 +4,7 @@
       <button
         type="button"
         :aria-label="menuLabel"
-        class="inline-flex h-[38px] items-center gap-2 rounded-full border border-line bg-surface-1 pl-1 pr-3 text-xs font-semibold text-ink-2 transition-colors hover:border-line-strong hover:bg-surface-3 hover:text-ink-1"
+        class="inline-flex h-[38px] items-center gap-2 rounded-full border border-line bg-surface-1 pl-1 pr-3 text-xs font-semibold text-ink-2 transition-all duration-150 hover:border-line-strong hover:bg-surface-3 hover:text-ink-1 motion-safe:active:scale-[0.98]"
       >
         <BaseAvatar
           aria-hidden="true"
@@ -22,7 +22,7 @@
       <DropdownMenuContent
         align="end"
         :side-offset="8"
-        class="z-[950] w-56 overflow-hidden rounded-hr-m border border-line bg-surface-1 p-1.5 text-ink-2 shadow-popover"
+        class="hr-popover z-[950] w-56 overflow-hidden rounded-hr-m border border-line bg-surface-1 p-1.5 text-ink-2 shadow-popover"
       >
         <div class="border-b border-line px-3 py-2.5">
           <div class="truncate text-[13px] font-semibold text-ink-1">

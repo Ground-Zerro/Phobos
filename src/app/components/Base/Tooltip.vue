@@ -11,7 +11,7 @@
       </TooltipTrigger>
       <TooltipPortal>
         <TooltipContent
-          class="z-[1100] max-w-xs select-none whitespace-pre-line rounded-hr-s border border-line-strong bg-surface-1 px-3 py-2 text-xs leading-relaxed text-ink-2 shadow-popover will-change-[transform,opacity]"
+          class="hr-popover z-[1100] max-w-xs select-none whitespace-pre-line rounded-hr-s border border-line-strong bg-surface-1 px-3 py-2 text-xs leading-relaxed text-ink-2 shadow-popover will-change-[transform,opacity]"
           :side-offset="6"
         >
           {{ text }}

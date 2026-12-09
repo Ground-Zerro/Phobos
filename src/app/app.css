@@ -118,7 +118,15 @@
   --control-h: 40px;
   --control-h-lg: 46px;
   --sidebar-width: 100px;
-  --ease: 0.18s ease;
+
+  /* Centralized motion tokens (120-220ms macOS / HydraRoute Neo scale) */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 220ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: var(--motion-base) var(--ease-standard);
 }
 
 .dark,
@@ -221,6 +229,14 @@
     border-radius: var(--r-l);
     box-shadow: var(--card-shadow);
     color: var(--text-1);
+    transition:
+      border-color var(--ease),
+      box-shadow var(--ease),
+      background-color var(--ease);
+  }
+
+  .hr-panel-interactive:hover {
+    border-color: var(--border-strong);
   }
 
   .hr-panel-danger {
@@ -232,6 +248,10 @@
     border: 1px solid var(--border);
     border-radius: var(--r-m);
     color: var(--text-1);
+    transition:
+      border-color var(--ease),
+      box-shadow var(--ease),
+      background-color var(--ease);
   }
 
   .hr-inset {
@@ -253,6 +273,10 @@
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
+    transition:
+      background-color var(--ease),
+      color var(--ease),
+      border-color var(--ease);
   }
 
   .hr-pill-ok {
@@ -282,6 +306,7 @@
     flex-shrink: 0;
     border-radius: 999px;
     background-color: var(--text-4);
+    transition: background-color var(--ease);
   }
 
   .hr-status-dot-ok {
@@ -316,13 +341,18 @@
     transition:
       color var(--ease),
       border-color var(--ease),
-      background-color var(--ease);
+      background-color var(--ease),
+      transform var(--motion-fast) var(--ease-out);
   }
 
   .hr-icon-btn:hover {
     color: var(--text-1);
     border-color: var(--border-strong);
     background-color: var(--bg-3);
+  }
+
+  .hr-icon-btn:active:not(:disabled) {
+    transform: scale(0.95);
   }
 
   .hr-icon-btn-active {
@@ -347,13 +377,18 @@
     transition:
       color var(--ease),
       background-color var(--ease),
-      border-color var(--ease);
+      border-color var(--ease),
+      transform var(--motion-fast) var(--ease-out);
   }
 
   .hr-icon-action:hover {
     background-color: var(--bg-3);
     color: var(--text-1);
     border-color: var(--border);
+  }
+
+  .hr-icon-action:active:not(:disabled) {
+    transform: scale(0.94);
   }
 
   .hr-icon-action-accent {
@@ -392,13 +427,18 @@
     transition:
       color var(--ease),
       border-color var(--ease),
-      background-color var(--ease);
+      background-color var(--ease),
+      transform var(--motion-fast) var(--ease-out);
   }
 
   .hr-pill-btn:hover {
     color: var(--text-1);
     border-color: var(--border-strong);
     background-color: var(--bg-3);
+  }
+
+  .hr-pill-btn:active:not(:disabled) {
+    transform: scale(0.98);
   }
 
   .hr-seg {
@@ -430,11 +470,16 @@
     transition:
       color var(--ease),
       background-color var(--ease),
-      box-shadow var(--ease);
+      box-shadow var(--ease),
+      transform var(--motion-fast) var(--ease-out);
   }
 
   .hr-seg-option:hover {
     color: var(--text-1);
+  }
+
+  .hr-seg-option:active {
+    transform: scale(0.98);
   }
 
   .hr-seg-option-active {
@@ -495,12 +540,17 @@
     cursor: pointer;
     transition:
       color var(--ease),
-      background-color var(--ease);
+      background-color var(--ease),
+      transform var(--motion-fast) var(--ease-out);
   }
 
   .hr-nav-item:hover {
     color: var(--text-1);
     background-color: var(--bg-3);
+  }
+
+  .hr-nav-item:active {
+    transform: scale(0.97);
   }
 
   .hr-nav-item-active {
@@ -519,10 +569,28 @@
   }
 }
 
+@keyframes hr-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hr-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes hr-modal-pop {
   from {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.97);
+    transform: translate(-50%, -48.5%) scale(0.965);
   }
   to {
     opacity: 1;
@@ -530,13 +598,231 @@
   }
 }
 
+@keyframes hr-modal-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -49%) scale(0.975);
+  }
+}
+
+@keyframes hr-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hr-popover-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.97);
+  }
+}
+
+@keyframes hr-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hr-toast-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.hr-overlay[data-state='open'] {
+  animation: hr-fade-in var(--motion-base) var(--ease-out);
+}
+
+.hr-overlay[data-state='closed'] {
+  animation: hr-fade-out var(--motion-fast) var(--ease-standard) forwards;
+}
+
 .hr-modal-pop {
-  animation: hr-modal-pop 0.16s ease;
+  animation: hr-modal-pop var(--motion-slow) var(--ease-out);
+}
+
+.hr-modal-pop[data-state='closed'] {
+  animation: hr-modal-out var(--motion-fast) var(--ease-standard) forwards;
+}
+
+.hr-popover {
+  transform-origin: var(
+    --radix-dropdown-menu-content-transform-origin,
+    var(
+      --radix-select-content-transform-origin,
+      var(--radix-tooltip-content-transform-origin, top center)
+    )
+  );
+}
+
+.hr-popover[data-state='open'] {
+  animation: hr-popover-in 150ms var(--ease-out);
+}
+
+.hr-popover[data-state='closed'] {
+  animation: hr-popover-out var(--motion-fast) var(--ease-standard) forwards;
+}
+
+.hr-toast[data-state='open'] {
+  animation: hr-toast-in var(--motion-slow) var(--ease-out);
+}
+
+.hr-toast[data-state='closed'],
+.hr-toast[data-swipe='end'] {
+  animation: hr-toast-out 150ms var(--ease-standard) forwards;
+}
+
+.hr-toast[data-swipe='cancel'] {
+  transition: transform var(--motion-base) var(--ease-spring);
+}
+
+/* Vue page transitions */
+.hr-page-enter-active {
+  transition:
+    opacity var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+.hr-page-leave-active {
+  transition: opacity 100ms var(--ease-standard);
+}
+
+.hr-page-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.hr-page-leave-to {
+  opacity: 0;
+}
+
+/* Smooth CSS-grid expand / collapse without layout jumps */
+.hr-expand-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.hr-expand-inner {
+  min-height: 0;
+}
+
+.hr-expand-enter-active .hr-expand-inner,
+.hr-expand-leave-active .hr-expand-inner {
+  overflow: hidden;
+}
+
+.hr-expand-enter-active,
+.hr-expand-leave-active {
+  transition:
+    grid-template-rows var(--motion-slow) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out);
+}
+
+.hr-expand-enter-from,
+.hr-expand-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+/* Micro fade-scale & icon swap transitions */
+.hr-fade-scale-enter-active,
+.hr-fade-scale-leave-active {
+  transition:
+    opacity var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.hr-fade-scale-enter-from,
+.hr-fade-scale-leave-to {
+  opacity: 0;
+  transform: scale(0.85);
+}
+
+.hr-icon-swap-enter-active,
+.hr-icon-swap-leave-active {
+  transition:
+    opacity var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.hr-icon-swap-enter-from {
+  opacity: 0;
+  transform: scale(0.75) rotate(-18deg);
+}
+
+.hr-icon-swap-leave-to {
+  opacity: 0;
+  transform: scale(0.75) rotate(18deg);
+}
+
+/* Scoped theme crossfade applied only during explicit user theme switch */
+html.hr-theme-transition,
+html.hr-theme-transition *,
+html.hr-theme-transition *::before,
+html.hr-theme-transition *::after {
+  transition-property:
+    background-color, border-color, color, fill, stroke, box-shadow !important;
+  transition-duration: var(--motion-slow) !important;
+  transition-timing-function: var(--ease-standard) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hr-modal-pop {
-    animation: none;
+  .hr-overlay,
+  .hr-modal-pop,
+  .hr-popover,
+  .hr-toast {
+    animation: none !important;
+  }
+
+  .hr-page-enter-active,
+  .hr-page-leave-active,
+  .hr-expand-enter-active,
+  .hr-expand-leave-active,
+  .hr-fade-scale-enter-active,
+  .hr-fade-scale-leave-active,
+  .hr-icon-swap-enter-active,
+  .hr-icon-swap-leave-active,
+  .hr-toast[data-swipe='cancel'] {
+    transition: none !important;
+  }
+
+  .hr-icon-btn:active:not(:disabled),
+  .hr-icon-action:active:not(:disabled),
+  .hr-pill-btn:active:not(:disabled),
+  .hr-seg-option:active,
+  .hr-nav-item:active {
+    transform: none !important;
+  }
+
+  html.hr-theme-transition,
+  html.hr-theme-transition *,
+  html.hr-theme-transition *::before,
+  html.hr-theme-transition *::after {
+    transition: none !important;
   }
 }
 

@@ -76,23 +76,30 @@
           </div>
         </div>
 
-        <div v-if="totpRequired" class="flex flex-col gap-1.5">
-          <label for="login-totp" class="text-[13px] font-semibold text-ink-2">
-            {{ $t('general.2faCode') }}
-          </label>
-          <BaseInput
-            id="login-totp"
-            v-model="totp"
-            type="text"
-            name="totp"
-            :placeholder="$t('general.2faCode')"
-            autocomplete="one-time-code"
-            inputmode="numeric"
-            maxlength="6"
-            pattern="\d{6}"
-            class="text-center font-mono tracking-[0.25em]"
-          />
-        </div>
+        <Transition name="hr-expand">
+          <div v-if="totpRequired" class="hr-expand-wrap">
+            <div class="hr-expand-inner flex flex-col gap-1.5">
+              <label
+                for="login-totp"
+                class="text-[13px] font-semibold text-ink-2"
+              >
+                {{ $t('general.2faCode') }}
+              </label>
+              <BaseInput
+                id="login-totp"
+                v-model="totp"
+                type="text"
+                name="totp"
+                :placeholder="$t('general.2faCode')"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                maxlength="6"
+                pattern="\d{6}"
+                class="text-center font-mono tracking-[0.25em]"
+              />
+            </div>
+          </div>
+        </Transition>
 
         <BaseButton
           variant="primary"

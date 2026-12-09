@@ -99,48 +99,56 @@
               </BaseButton>
             </div>
 
-            <div
-              v-if="!authStore.userData?.totpVerified && twofa"
-              class="col-span-full flex flex-col gap-4"
-            >
-              <p class="text-[13px] leading-relaxed text-ink-3">
-                {{ $t('me.enable2faDesc') }}
-              </p>
-
+            <Transition name="hr-expand">
               <div
-                class="w-fit rounded-hr-m border border-line bg-white p-3.5 shadow-card"
+                v-if="!authStore.userData?.totpVerified && twofa"
+                class="hr-expand-wrap col-span-full"
               >
-                <img
-                  :src="twofa.qrcode"
-                  alt="2FA QR Code"
-                  class="h-40 w-40 object-contain"
-                />
-              </div>
+                <div class="hr-expand-inner flex flex-col gap-4">
+                  <p class="text-[13px] leading-relaxed text-ink-3">
+                    {{ $t('me.enable2faDesc') }}
+                  </p>
 
-              <div
-                class="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-[minmax(190px,1fr)_minmax(0,1.45fr)] md:items-center"
-              >
-                <FormInfoField
-                  id="2fakey"
-                  :data="twofa.key"
-                  :label="$t('me.2faKey')"
-                />
-                <p class="col-span-full text-xs text-ink-3">
-                  {{ $t('me.2faCodeDesc') }}
-                </p>
-                <FormTextField
-                  id="2facode"
-                  v-model="code"
-                  :label="$t('general.2faCode')"
-                />
-              </div>
+                  <div
+                    class="w-fit rounded-hr-m border border-line bg-white p-3.5 shadow-card"
+                  >
+                    <img
+                      :src="twofa.qrcode"
+                      alt="2FA QR Code"
+                      class="h-40 w-40 object-contain"
+                    />
+                  </div>
 
-              <div class="flex justify-end">
-                <BaseButton variant="primary" type="button" @click="enable2fa">
-                  {{ $t('me.enable2fa') }}
-                </BaseButton>
+                  <div
+                    class="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-[minmax(190px,1fr)_minmax(0,1.45fr)] md:items-center"
+                  >
+                    <FormInfoField
+                      id="2fakey"
+                      :data="twofa.key"
+                      :label="$t('me.2faKey')"
+                    />
+                    <p class="col-span-full text-xs text-ink-3">
+                      {{ $t('me.2faCodeDesc') }}
+                    </p>
+                    <FormTextField
+                      id="2facode"
+                      v-model="code"
+                      :label="$t('general.2faCode')"
+                    />
+                  </div>
+
+                  <div class="flex justify-end">
+                    <BaseButton
+                      variant="primary"
+                      type="button"
+                      @click="enable2fa"
+                    >
+                      {{ $t('me.enable2fa') }}
+                    </BaseButton>
+                  </div>
+                </div>
               </div>
-            </div>
+            </Transition>
 
             <div
               v-if="authStore.userData?.totpVerified"

@@ -7,7 +7,7 @@
     >
       <template v-if="stats">
         <div
-          class="hr-panel flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
+          class="hr-panel hr-panel-interactive flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
         >
           <span class="truncate text-xs font-medium text-ink-3">
             {{ $t('pages.clients') }}
@@ -23,7 +23,7 @@
         </div>
 
         <div
-          class="hr-panel flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
+          class="hr-panel hr-panel-interactive flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
           :title="$t('client.onlineWindowHint')"
         >
           <div class="flex items-center justify-between gap-1.5">
@@ -62,7 +62,7 @@
         </div>
 
         <div
-          class="hr-panel flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
+          class="hr-panel hr-panel-interactive flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
         >
           <span
             class="flex items-center gap-1.5 text-xs font-medium text-ink-3"
@@ -83,7 +83,7 @@
         </div>
 
         <div
-          class="hr-panel flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
+          class="hr-panel hr-panel-interactive flex min-h-[82px] flex-col justify-between gap-1.5 px-4 py-3.5"
         >
           <span
             class="flex items-center gap-1.5 text-xs font-medium text-ink-3"
@@ -116,33 +116,41 @@
       </template>
     </section>
 
-    <div
-      v-if="clientsStore.status === 'stale'"
-      role="status"
-      aria-live="polite"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-hr-m border border-warn-line bg-warn-soft px-4 py-3 text-xs text-warn-ink"
-    >
-      <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <span class="hr-status-dot hr-status-dot-warn shrink-0" />
-        <span class="font-medium">{{ $t('client.staleWarning') }}</span>
-        <span v-if="lastUpdatedLabel" class="font-mono tabular-nums opacity-85">
-          ({{ $t('client.lastUpdated', { time: lastUpdatedLabel }) }})
-        </span>
+    <Transition name="hr-expand">
+      <div v-if="clientsStore.status === 'stale'" class="hr-expand-wrap">
+        <div class="hr-expand-inner">
+          <div
+            role="status"
+            aria-live="polite"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-hr-m border border-warn-line bg-warn-soft px-4 py-3 text-xs text-warn-ink"
+          >
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              <span class="hr-status-dot hr-status-dot-warn shrink-0" />
+              <span class="font-medium">{{ $t('client.staleWarning') }}</span>
+              <span
+                v-if="lastUpdatedLabel"
+                class="font-mono tabular-nums opacity-85"
+              >
+                ({{ $t('client.lastUpdated', { time: lastUpdatedLabel }) }})
+              </span>
+            </div>
+            <BaseButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              :disabled="clientsStore.isRefreshing"
+              @click="retry"
+            >
+              <IconsLoading
+                v-if="clientsStore.isRefreshing"
+                class="size-3.5 animate-spin"
+              />
+              <span>{{ $t('general.retry') }}</span>
+            </BaseButton>
+          </div>
+        </div>
       </div>
-      <BaseButton
-        variant="ghost"
-        size="sm"
-        type="button"
-        :disabled="clientsStore.isRefreshing"
-        @click="retry"
-      >
-        <IconsLoading
-          v-if="clientsStore.isRefreshing"
-          class="size-3.5 animate-spin"
-        />
-        <span>{{ $t('general.retry') }}</span>
-      </BaseButton>
-    </div>
+    </Transition>
 
     <Panel>
       <PanelHead>

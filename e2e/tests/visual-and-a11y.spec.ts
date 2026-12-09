@@ -490,9 +490,63 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
       (el) => getComputedStyle(el).animationName,
     );
     expect(dialogAnim).toBe("none");
+    const overlayAnim = await page
+      .locator(".hr-overlay")
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName);
+    expect(overlayAnim).toBe("none");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+
+    // Popover/dropdown animation disabled under reduced motion
+    await userMenuBtn.click();
+    const reducedMenu = page.getByRole("menu");
+    await expect(reducedMenu).toBeVisible();
+    const menuAnim = await reducedMenu.evaluate(
+      (el) => getComputedStyle(el).animationName,
+    );
+    expect(menuAnim).toBe("none");
+    await page.keyboard.press("Escape");
+    await expect(reducedMenu).toBeHidden();
+
+    // ThemeSwitch must skip hr-theme-transition under reduced motion
+    const themeBtn = page
+      .locator("header button.hr-icon-btn")
+      .filter({ hasNotText: /chart/i })
+      .last();
+    await themeBtn.click();
+    const hasReducedThemeClass = await page.evaluate(() =>
+      document.documentElement.classList.contains("hr-theme-transition"),
+    );
+    expect(hasReducedThemeClass).toBe(false);
+
+    // Restore standard motion and verify motion tokens + transient theme-transition cleanup
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    const motionTokens = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        fast: style.getPropertyValue("--motion-fast").trim(),
+        base: style.getPropertyValue("--motion-base").trim(),
+        slow: style.getPropertyValue("--motion-slow").trim(),
+      };
+    });
+    expect(motionTokens).toEqual({
+      fast: "120ms",
+      base: "180ms",
+      slow: "220ms",
+    });
+
+    await themeBtn.click();
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            document.documentElement.classList.contains("hr-theme-transition"),
+          ),
+        { timeout: 2000 },
+      )
+      .toBe(false);
+    await setThemeCookie(page, "light", BASE_URL);
 
     // D4.3: 401 session expiry clears store and redirects to /login
     await errors.allowErrors(

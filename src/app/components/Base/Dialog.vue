@@ -9,7 +9,7 @@
     </DialogTrigger>
     <DialogPortal>
       <DialogOverlay
-        class="fixed inset-0 z-[900] bg-[var(--scrim)] backdrop-blur-[2px]"
+        class="hr-overlay fixed inset-0 z-[900] bg-[var(--scrim)] backdrop-blur-[2px]"
       />
       <DialogContent
         :class="[
