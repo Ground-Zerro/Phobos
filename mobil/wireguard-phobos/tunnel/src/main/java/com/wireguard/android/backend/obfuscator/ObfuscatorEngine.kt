@@ -56,7 +56,9 @@ class ObfuscatorEngine(
     @Volatile
     private var running = false
     private var listenSocket: DatagramSocket? = null
-    private var remoteSocket: DatagramSocket? = null
+
+    @Volatile
+    private var upstream: DatagramSocket? = null
     private lateinit var remoteAddress: InetAddress
     private val threads = ArrayList<Thread>()
 
@@ -72,6 +74,9 @@ class ObfuscatorEngine(
     @Volatile
     private var handshakeResponded = false
 
+    @Volatile
+    private var handshakeUnansweredSince = 0L
+
     fun start() {
         check(key.isNotEmpty()) { "Obfuscation key is empty" }
         phase = Phase.STARTING
@@ -81,22 +86,19 @@ class ObfuscatorEngine(
         listenSocket = ls
         listenPort = ls.localPort
 
-        val rs = DatagramSocket()
-        remoteSocket = rs
-        if (!protect(rs)) {
+        upstream = openUpstream() ?: run {
             ls.close()
-            rs.close()
             throw IllegalStateException("Failed to protect obfuscator upstream socket")
         }
 
         running = true
         phase = Phase.WAITING_HANDSHAKE
-        startThread("wg-obfuscator-client") { clientLoop(ls, rs) }
-        startThread("wg-obfuscator-server") { serverLoop(ls, rs) }
+        startThread("wg-obfuscator-client") { clientLoop(ls) }
+        startThread("wg-obfuscator-server") { serverLoop(ls) }
         val m = masker
         val interval = m?.timerIntervalMillis
         if (m != null && interval != null) {
-            startThread("wg-obfuscator-timer") { timerLoop(ls, rs, m, interval) }
+            startThread("wg-obfuscator-timer") { timerLoop(ls, m, interval) }
         }
         Log.i(TAG, "Obfuscator started: 127.0.0.1:$listenPort -> $remoteHost:$remotePort")
     }
@@ -104,12 +106,12 @@ class ObfuscatorEngine(
     fun stop() {
         running = false
         listenSocket?.close()
-        remoteSocket?.close()
+        upstream?.close()
         for (t in threads) t.interrupt()
         for (t in threads) runCatching { t.join(500) }
         threads.clear()
         listenSocket = null
-        remoteSocket = null
+        upstream = null
         phase = Phase.STOPPED
         Log.i(TAG, "Obfuscator stopped (tx=$tx rx=$rx, last error: ${lastError ?: "none"})")
     }
@@ -121,11 +123,39 @@ class ObfuscatorEngine(
         t.start()
     }
 
-    private fun makeSendToServer(rs: DatagramSocket): SendCallback {
+    private fun openUpstream(): DatagramSocket? {
+        val socket = DatagramSocket()
+        if (protect(socket)) return socket
+        socket.close()
+        return null
+    }
+
+    private fun prepareHandshake() {
+        val now = System.nanoTime() / 1_000_000
+        val since = handshakeUnansweredSince
+        if (since == 0L) {
+            handshakeUnansweredSince = now
+            return
+        }
+        if (now - since < HANDSHAKE_RESPONSE_TIMEOUT_MS) return
+        handshakeUnansweredSince = now
+        val fresh = openUpstream()
+        if (fresh == null) {
+            Log.w(TAG, "Failed to protect a new upstream socket, keeping the current source port")
+            return
+        }
+        val stale = upstream
+        upstream = fresh
+        stale?.close()
+        Log.i(TAG, "No handshake response for ${HANDSHAKE_RESPONSE_TIMEOUT_MS / 1000} s, switched to a new source port")
+    }
+
+    private fun makeSendToServer(): SendCallback {
         val pkt = DatagramPacket(EMPTY, 0, remoteAddress, remotePort)
         return { data, length ->
+            val socket = upstream ?: throw SocketException("Upstream socket is closed")
             pkt.setData(data, 0, length)
-            rs.send(pkt)
+            socket.send(pkt)
             length
         }
     }
@@ -146,11 +176,11 @@ class ObfuscatorEngine(
         }
     }
 
-    private fun clientLoop(ls: DatagramSocket, rs: DatagramSocket) {
+    private fun clientLoop(ls: DatagramSocket) {
         val buffer = ByteArray(BUFFER_SIZE)
         val packet = DatagramPacket(buffer, buffer.size)
         val sendToClient = makeSendToClient(ls)
-        val sendToServer = makeSendToServer(rs)
+        val sendToServer = makeSendToServer()
         while (running) {
             try {
                 packet.setData(buffer, 0, buffer.size)
@@ -172,6 +202,7 @@ class ObfuscatorEngine(
                     handshakeSent = false
                     handshakeResponded = false
                 }
+                if (packetType == WgPacket.TYPE_HANDSHAKE) prepareHandshake()
                 val m = masker
                 if (m != null) {
                     val ca = clientAddress!!
@@ -204,12 +235,13 @@ class ObfuscatorEngine(
         }
     }
 
-    private fun serverLoop(ls: DatagramSocket, rs: DatagramSocket) {
+    private fun serverLoop(ls: DatagramSocket) {
         val buffer = ByteArray(BUFFER_SIZE)
         val packet = DatagramPacket(buffer, buffer.size)
         val sendToClient = makeSendToClient(ls)
-        val sendToServer = makeSendToServer(rs)
+        val sendToServer = makeSendToServer()
         while (running) {
+            val rs = upstream ?: break
             try {
                 packet.setData(buffer, 0, buffer.size)
                 rs.receive(packet)
@@ -239,6 +271,7 @@ class ObfuscatorEngine(
                     Log.w(TAG, "Decoded unknown packet, type=$packetType")
                     continue
                 }
+                handshakeUnansweredSince = 0L
                 if (packetType == WgPacket.TYPE_HANDSHAKE_RESP && !handshakeResponded && handshakeSent) {
                     handshakeResponded = true
                     phase = Phase.CONNECTED
@@ -246,6 +279,7 @@ class ObfuscatorEngine(
                 sendToClient(buffer, decoded)
             } catch (e: SocketException) {
                 if (!running) break
+                if (rs !== upstream) continue
                 fail(e)
                 break
             } catch (e: Exception) {
@@ -255,9 +289,9 @@ class ObfuscatorEngine(
         }
     }
 
-    private fun timerLoop(ls: DatagramSocket, rs: DatagramSocket, m: Masker, interval: Long) {
+    private fun timerLoop(ls: DatagramSocket, m: Masker, interval: Long) {
         val sendToClient = makeSendToClient(ls)
-        val sendToServer = makeSendToServer(rs)
+        val sendToServer = makeSendToServer()
         while (running) {
             try {
                 Thread.sleep(interval)
@@ -278,12 +312,13 @@ class ObfuscatorEngine(
         Log.e(TAG, "Obfuscator error", e)
         running = false
         listenSocket?.close()
-        remoteSocket?.close()
+        upstream?.close()
     }
 
     companion object {
         private const val TAG = "WireGuard/Obfuscator"
         private const val BUFFER_SIZE = 65535
+        private const val HANDSHAKE_RESPONSE_TIMEOUT_MS = 12_000L
         private val EMPTY = ByteArray(0)
         private val LOOPBACK: InetAddress = InetAddress.getByName("127.0.0.1")
     }

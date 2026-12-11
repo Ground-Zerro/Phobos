@@ -35,9 +35,12 @@ function instanceEntries(
   ];
 }
 
-export function buildWireguardObfConf(
+const ROUTER_HANDSHAKE_RESPONSE_TIMEOUT_SEC = 12;
+
+function buildWireguardObfConf(
   preset: ObfuscatorPresetType,
-  iface: InterfaceType
+  iface: InterfaceType,
+  extraEntries: IniEntries = []
 ): string {
   return renderIni([
     [
@@ -47,8 +50,18 @@ export function buildWireguardObfConf(
         ['obfuscate-bytes', effectiveObfuscateBytes(preset)],
         ['max-dummy', preset.dummy],
         ['verbose', preset.verbose],
+        ...extraEntries,
       ],
     ],
+  ]);
+}
+
+export function buildRouterWireguardObfConf(
+  preset: ObfuscatorPresetType,
+  iface: InterfaceType
+): string {
+  return buildWireguardObfConf(preset, iface, [
+    ['in-timeout', ROUTER_HANDSHAKE_RESPONSE_TIMEOUT_SEC],
   ]);
 }
 

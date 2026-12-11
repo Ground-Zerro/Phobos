@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { runtimeStatsTestExports } from '../../server/utils/RuntimeStats';
-import { buildClientFullConfig } from '../../server/utils/clientConfig';
+import {
+  buildClientFullConfig,
+  buildRouterWireguardObfConf,
+} from '../../server/utils/clientConfig';
 
 const { parseWgDump } = runtimeStatsTestExports;
 
@@ -90,6 +93,16 @@ describe('buildClientFullConfig', () => {
     );
     expect(config).toContain('target = 203.0.113.5:51822');
     expect(config).toContain('obfuscate-bytes = 16');
+    expect(config).not.toContain('in-timeout');
+  });
+
+  test('router package config adds the handshake response timeout the app parsers do not accept', () => {
+    const config = buildRouterWireguardObfConf(
+      { ...basePreset, mode: 'WIREGUARD' } as never,
+      iface
+    );
+    expect(config).toContain('source-lport = 14000');
+    expect(config).toContain('in-timeout = 12');
   });
 
   test('SOCKS5 preset: obfuscator instance plus credentials, no WireGuard sections', () => {
