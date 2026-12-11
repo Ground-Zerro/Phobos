@@ -15,6 +15,7 @@ static const char *arg0;
 /* The options we understand. */
 static const mini_argp_opt options[] = {
     { "help", '?', 0 },
+    { "version", 'V', 0 },
     { "config", 'c', 1 },
     { "mode", 'M', 1 },
     { "role", 'R', 1 },
@@ -28,6 +29,7 @@ static const mini_argp_opt options[] = {
     { "socks5-stats", 's', 1 },
     { "max-clients" , 'm', 1 },
     { "idle-timeout", 'l', 1 },
+    { "in-timeout", 'n', 1 },
     { "max-dummy", 'd', 1 },
     { "obfuscate-bytes", 'O', 1 },
     { "media-pt", 'P', 1 },
@@ -43,6 +45,7 @@ static void show_usage(void)
 {
     printf("Usage: %s [options]\n%s", arg0,
         "  -?, --help                 Give this help list\n"
+        "  -V, --version              Print the version and exit\n"
         "\n"
         "Main settings:\n"
         "  -c, --config=<config_file> Read configuration from file\n"
@@ -96,6 +99,10 @@ static void show_usage(void)
         "Additional options:\n"
         "  -m, --max-clients=<number> Maximum number of clients (default: 1024)\n"
         "  -l, --idle-timeout=<sec>   Idle timeout in seconds (default: 300)\n"
+        "  -n, --in-timeout=<sec>     Drop a session whose handshake got no response\n"
+        "                             from the target for <sec> seconds, so the next\n"
+        "                             handshake leaves from a new source port\n"
+        "                             (0 = disabled, default: 0)\n"
         "  -d, --max-dummy=<bytes>    Maximum length of dummy bytes for data packets\n"
         "                             (default: 4)\n"
         "  -O, --obfuscate-bytes=<n>  Obfuscate only the first <n> bytes of payload\n"
@@ -192,13 +199,7 @@ static void read_config_file(const char *filename, obfuscator_config_t *config)
         while (strlen(line) && (line[0] == ' ' || line[0] == '\t')) {
             memmove(line, line + 1, strlen(line));
         }
-        // Ignore comments
-        char *comment_index = strstr(line, "#");
-        if (comment_index != NULL) {
-            *comment_index = 0;
-        }
-        // Skip empty lines or with spaces only
-        if (strspn(line, " \t\r\n") == strlen(line)) {
+        if (line[0] == '#' || line[0] == 0) {
             continue;
         }
 
@@ -227,20 +228,16 @@ static void read_config_file(const char *filename, obfuscator_config_t *config)
             continue;
         }
 
-        // Parse key-value pairs
-        char *key = strtok(line, "=");
-        key = trim(key);
-        while (strlen(key) && (key[strlen(key) - 1] == ' ' || key[strlen(key) - 1] == '\t' || key[strlen(key) - 1] == '\r' || key[strlen(key) - 1] == '\n')) {
-            key[strlen(key) - 1] = 0;
-        }
-        char *value = strtok(NULL, "=");
-        if (value == NULL) {
+        char *separator = strchr(line, '=');
+        if (separator == NULL) {
             log(LL_ERROR, "Invalid configuration line: %s", line);
             exit(EXIT_FAILURE);
         }
-        value = trim(value);
-        if (!*value) {
-            log(LL_ERROR, "Invalid configuration line: %s", line);
+        *separator = 0;
+        char *key = trim(line);
+        char *value = trim(separator + 1);
+        if (!*key || !*value) {
+            log(LL_ERROR, "Invalid configuration line: %s=%s", key, value);
             exit(EXIT_FAILURE);
         }
         const mini_argp_opt *o = margp_find(options, key, 0);
@@ -268,6 +265,9 @@ static int parse_opt(const char *lname, char sname, const char *val, void *ctx)
         case '?':
             // Show usage and exit
             show_usage();
+            exit(EXIT_SUCCESS);
+        case 'V':
+            printf("%s\n", WG_OBFUSCATOR_VERSION_TEXT);
             exit(EXIT_SUCCESS);
         case 'c':
             read_config_file(val, config);
@@ -379,6 +379,9 @@ static int parse_opt(const char *lname, char sname, const char *val, void *ctx)
             break;
         case 'l':
             config->idle_timeout = parse_int_range(val, 1, INT_MAX / 1000, "idle timeout") * 1000;
+            break;
+        case 'n':
+            config->in_timeout = parse_int_range(val, 0, INT_MAX / 1000, "handshake response timeout") * 1000;
             break;
         case 'd':
             config->max_dummy_length_data = (int)parse_int_range(val, 0, MAX_DUMMY_LENGTH_TOTAL, "maximum dummy length for data packets");

@@ -14,6 +14,7 @@
 #include "socks5.h"
 #include "socks5_mask.h"
 #include "resolve.h"
+#include "runtime.h"
 
 int verbose = LL_DEFAULT;
 char section_name[256] = DEFAULT_INSTANCE_NAME;
@@ -21,26 +22,49 @@ char section_name[256] = DEFAULT_INSTANCE_NAME;
 static threading_context_t threading_ctx = {0};
 static socks5_context_t socks5_ctx = {0};
 static volatile sig_atomic_t stop_flag = 0;
+static volatile sig_atomic_t reresolve_requested = 0;
 
 static void on_signal(int signal) {
     (void)signal;
     stop_flag = 1;
 }
 
-void print_version(void) {
-#ifdef COMMIT
-#ifndef ARCH
-    fprintf(stderr, "Starting PhobosWG (commit " COMMIT " @ " WG_OBFUSCATOR_GIT_REPO ")\n");
-#else
-    fprintf(stderr, "Starting PhobosWG (commit " COMMIT " @ " WG_OBFUSCATOR_GIT_REPO ") (" ARCH ")\n");
-#endif
-#else
-#ifndef ARCH
-    fprintf(stderr, "Starting PhobosWG v" WG_OBFUSCATOR_VERSION "\n");
-#else
-    fprintf(stderr, "Starting PhobosWG v" WG_OBFUSCATOR_VERSION " (" ARCH ")\n");
-#endif
-#endif
+static void on_reload(int signal) {
+    (void)signal;
+    reresolve_requested = 1;
+}
+
+static void sleep_one_second(void) {
+    struct timespec ts = { .tv_sec = 1, .tv_nsec = 0 };
+    nanosleep(&ts, NULL);
+}
+
+static void reresolve_target(const char *host, struct sockaddr_in *forward_addr) {
+    struct in_addr resolved;
+    if (resolve_ipv4(host, &resolved) != 0) {
+        log(LL_WARN, "Can't re-resolve target '%s', keeping %s", host, ipv4_text(forward_addr->sin_addr).s);
+        return;
+    }
+    if (resolved.s_addr == forward_addr->sin_addr.s_addr) return;
+    log(LL_INFO, "Target '%s' changed address: %s -> %s", host,
+        ipv4_text(forward_addr->sin_addr).s, ipv4_text(resolved).s);
+    forward_addr->sin_addr = resolved;
+    threading_retarget(forward_addr);
+}
+
+static void serve_wireguard(const char *target_host, struct sockaddr_in *forward_addr) {
+    struct in_addr literal;
+    int target_is_name = inet_pton(AF_INET, target_host, &literal) != 1;
+    long next_resolve = now_ms() + RERESOLVE_INTERVAL;
+    while (!stop_flag) {
+        sleep_one_second();
+        if (!target_is_name) continue;
+        long now = now_ms();
+        if (!reresolve_requested && now < next_resolve) continue;
+        reresolve_requested = 0;
+        next_resolve = now + RERESOLVE_INTERVAL;
+        reresolve_target(target_host, forward_addr);
+    }
 }
 
 static int is_ipv6_literal(const char *host) {
@@ -97,15 +121,17 @@ int main(int argc, char *argv[]) {
     int key_length = 0;
     in_addr_t listen_addr = INADDR_ANY;
 
-    print_version();
+    log_init();
 
     if (parse_config(argc, argv, &config) != 0) {
         exit(EXIT_FAILURE);
     }
+    log_write(LL_INFO, "Starting %s", WG_OBFUSCATOR_VERSION_TEXT);
     config.stop = &stop_flag;
 
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
+    signal(SIGHUP, on_reload);
     signal(SIGPIPE, SIG_IGN);
 
     int target_required = !(config.mode == MODE_SOCKS5 && config.socks5_role == S5_ROLE_SERVER);
@@ -222,8 +248,7 @@ int main(int argc, char *argv[]) {
         log(LL_INFO, "SOCKS5 obfuscator successfully started");
 
         while (!stop_flag) {
-            struct timespec ts = { .tv_sec = 1, .tv_nsec = 0 };
-            nanosleep(&ts, NULL);
+            sleep_one_second();
         }
 
         log(LL_INFO, "Stopping...");
@@ -253,10 +278,7 @@ int main(int argc, char *argv[]) {
 
     log(LL_INFO, "WireGuard obfuscator successfully started");
 
-    while (!stop_flag) {
-        struct timespec ts = { .tv_sec = 1, .tv_nsec = 0 };
-        nanosleep(&ts, NULL);
-    }
+    serve_wireguard(target_host, &forward_addr);
 
     log(LL_INFO, "Stopping...");
     threading_shutdown(&threading_ctx);
