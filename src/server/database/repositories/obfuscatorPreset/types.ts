@@ -5,6 +5,7 @@ import type { obfuscatorPreset } from './schema';
 import {
   OBFUSCATION_MASKINGS,
   OBFUSCATION_MODES,
+  OBFUSCATOR_KEY_PATTERN,
   OBFUSCATOR_VERBOSITY,
   isMaskingAllowed,
   type ObfuscationMode,
@@ -59,6 +60,7 @@ const key = z
   .string({ message: t('zod.obfuscatorPreset.key') })
   .min(3)
   .max(255)
+  .regex(OBFUSCATOR_KEY_PATTERN, t('zod.obfuscatorPreset.keyInvalidChars'))
   .pipe(safeStringRefine);
 
 const mode = z.enum(OBFUSCATION_MODES, {

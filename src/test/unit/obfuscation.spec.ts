@@ -3,6 +3,7 @@ import {
   effectiveObfuscateBytes,
   effectiveSourceIf,
   MEDIA_OBFUSCATE_BYTES,
+  OBFUSCATOR_KEY_PATTERN,
   WIREGUARD_BIND_ANY,
 } from '../../shared/utils/obfuscation';
 
@@ -48,5 +49,17 @@ describe('effectiveSourceIf', () => {
     expect(effectiveSourceIf({ mode: 'WIREGUARD', sourceIf: '10.0.0.5' })).toBe(
       '10.0.0.5'
     );
+  });
+});
+
+describe('OBFUSCATOR_KEY_PATTERN', () => {
+  test('accepts Latin letters, digits and . _ ~ -', () => {
+    expect(OBFUSCATOR_KEY_PATTERN.test('Ab9.key_with~marks-0')).toBe(true);
+  });
+
+  test('rejects characters the config parsers and installers mangle', () => {
+    for (const key of ['a b', 'a=b', 'a#b', 'a/b', 'a+b', "a'b", 'ключ']) {
+      expect(OBFUSCATOR_KEY_PATTERN.test(key)).toBe(false);
+    }
   });
 });
