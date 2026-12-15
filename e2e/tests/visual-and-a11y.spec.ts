@@ -1456,4 +1456,348 @@ test.describe("Visual regression, CSS tokens, WCAG AA, responsive & i18n", () =>
 
     errors.assertClean();
   });
+
+  test("BaseSwitch symmetric thumb containment at 14px root across all usages, light/dark themes and desktop/mobile", async ({
+    page,
+  }) => {
+    const errors = attachErrorGate(page);
+    await setLocaleCookie(page, "en", BASE_URL);
+    await setThemeCookie(page, "light", BASE_URL);
+    await loginAsAdmin(page);
+
+    const clients = buildDeterministicClients(FIXED_VISUAL_TIME.toISOString());
+    await page.route("**/api/client**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/client") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(clients),
+        });
+        return;
+      }
+      if (url.pathname === "/api/client/101" && route.request().method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ...clients[0],
+            allowedIps: ["0.0.0.0/0", "::/0"],
+            serverAllowedIps: ["10.8.0.2/32"],
+            firewallIps: null,
+            dns: ["1.1.1.1"],
+            mtu: 1420,
+            preUp: "",
+            postUp: "",
+            preDown: "",
+            postDown: "",
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.route("**/api/obfuscator-presets", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          { id: 1, name: "default", isDefault: true, mode: "WIREGUARD" },
+          { id: 2, name: "socks5-media", isDefault: false, mode: "SOCKS5" },
+        ]),
+      });
+    });
+
+    await page.route("**/api/admin/general", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            sessionTimeout: 3600,
+            metricsPasswordSet: false,
+            metricsPrometheus: false,
+            metricsJson: true,
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.route("**/api/admin/interface", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            mtu: 1420,
+            device: "eth0",
+            firewallEnabled: true,
+            egressMode: "wan",
+            ipv4Cidr: "10.8.0.0/24",
+            ipv6Cidr: "fdcc:ad94::/64",
+            serverPublicIpV4: "203.0.113.5",
+            serverPublicIpV6: null,
+            serverPublicDomain: null,
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    const measureSwitch = async (
+      locator: ReturnType<typeof page.locator>,
+      expectedState: "checked" | "unchecked",
+      contextLabel: string,
+    ) => {
+      await expect(locator).toBeVisible();
+      await expect(locator).toHaveAttribute("data-state", expectedState);
+      // Allow switch transform transition (200ms) to finish before reading bounding rects
+      await page.waitForTimeout(260);
+      await expect
+        .poll(() =>
+          locator.evaluate((el) => {
+            const thumb = el.querySelector("span");
+            const active = [
+              ...el.getAnimations(),
+              ...(thumb ? thumb.getAnimations() : []),
+            ].filter((a) => a.playState === "running");
+            return active.length;
+          }),
+        )
+        .toBe(0);
+
+      const m = await locator.evaluate((el) => {
+        const thumb = el.querySelector("span");
+        if (!thumb) throw new Error("SwitchThumb span missing");
+        const trackRect = el.getBoundingClientRect();
+        const thumbRect = thumb.getBoundingClientRect();
+        const trackStyle = getComputedStyle(el);
+        const thumbStyle = getComputedStyle(thumb);
+        return {
+          rootFontSize: parseFloat(
+            getComputedStyle(document.documentElement).fontSize,
+          ),
+          trackWidth: trackRect.width,
+          trackHeight: trackRect.height,
+          thumbWidth: thumbRect.width,
+          thumbHeight: thumbRect.height,
+          leftInset: thumbRect.left - trackRect.left,
+          rightInset: trackRect.right - thumbRect.right,
+          topInset: thumbRect.top - trackRect.top,
+          bottomInset: trackRect.bottom - thumbRect.bottom,
+          trackBg: trackStyle.backgroundColor,
+          thumbBg: thumbStyle.backgroundColor,
+        };
+      });
+
+      expect(m.rootFontSize, `${contextLabel}: root font-size`).toBe(14);
+      expect(
+        Math.abs(m.trackWidth - 40),
+        `${contextLabel}: track width=${m.trackWidth}px expected 40px`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(m.trackHeight - 22),
+        `${contextLabel}: track height=${m.trackHeight}px expected 22px`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(m.thumbWidth - 18),
+        `${contextLabel}: thumb width=${m.thumbWidth}px expected 18px`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(m.thumbHeight - 18),
+        `${contextLabel}: thumb height=${m.thumbHeight}px expected 18px`,
+      ).toBeLessThanOrEqual(0.5);
+
+      expect(
+        m.leftInset,
+        `${contextLabel}: thumb overflows left edge (leftInset=${m.leftInset})`,
+      ).toBeGreaterThanOrEqual(-0.1);
+      expect(
+        m.rightInset,
+        `${contextLabel}: thumb overflows right edge (rightInset=${m.rightInset})`,
+      ).toBeGreaterThanOrEqual(-0.1);
+      expect(
+        m.topInset,
+        `${contextLabel}: thumb overflows top edge (topInset=${m.topInset})`,
+      ).toBeGreaterThanOrEqual(-0.1);
+      expect(
+        m.bottomInset,
+        `${contextLabel}: thumb overflows bottom edge (bottomInset=${m.bottomInset})`,
+      ).toBeGreaterThanOrEqual(-0.1);
+
+      expect(
+        Math.abs(m.topInset - 2),
+        `${contextLabel}: topInset=${m.topInset} expected ~2px`,
+      ).toBeLessThanOrEqual(0.75);
+      expect(
+        Math.abs(m.bottomInset - 2),
+        `${contextLabel}: bottomInset=${m.bottomInset} expected ~2px`,
+      ).toBeLessThanOrEqual(0.75);
+      expect(
+        Math.abs(m.topInset - m.bottomInset),
+        `${contextLabel}: vertical asymmetry top=${m.topInset} bottom=${m.bottomInset}`,
+      ).toBeLessThanOrEqual(0.75);
+
+      if (expectedState === "unchecked") {
+        expect(
+          Math.abs(m.leftInset - 2),
+          `${contextLabel}: unchecked leftInset=${m.leftInset} expected ~2px`,
+        ).toBeLessThanOrEqual(0.75);
+        expect(
+          Math.abs(m.rightInset - 20),
+          `${contextLabel}: unchecked rightInset=${m.rightInset} expected ~20px`,
+        ).toBeLessThanOrEqual(0.75);
+      } else {
+        expect(
+          Math.abs(m.rightInset - 2),
+          `${contextLabel}: checked rightInset=${m.rightInset} expected ~2px`,
+        ).toBeLessThanOrEqual(0.75);
+        expect(
+          Math.abs(m.leftInset - 20),
+          `${contextLabel}: checked leftInset=${m.leftInset} expected ~20px`,
+        ).toBeLessThanOrEqual(0.75);
+      }
+
+      expect(
+        m.trackBg,
+        `${contextLabel}: thumb and track background must differ`,
+      ).not.toBe(m.thumbBg);
+
+      return m;
+    };
+
+    const viewports = [
+      { name: "desktop-1280", width: 1280, height: 800 },
+      { name: "mobile-375", width: 375, height: 812 },
+      { name: "mobile-320", width: 320, height: 700 },
+    ] as const;
+
+    for (const theme of ["light", "dark"] as const) {
+      await setThemeCookie(page, theme, BASE_URL);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await gotoHydrated(page, `${BASE_URL}/`);
+      if (theme === "dark") {
+        await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+      } else {
+        await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+      }
+
+      // 1. Clients dashboard (ClientCardSwitch) across desktop & mobile viewports
+      for (const vp of viewports) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        const switches = page.locator('main button[role="switch"]');
+        await expect(switches).toHaveCount(3);
+        const checkedM = await measureSwitch(
+          switches.nth(0),
+          "checked",
+          `${theme}/${vp.name}/client-card-enabled`,
+        );
+        const uncheckedM = await measureSwitch(
+          switches.nth(1),
+          "unchecked",
+          `${theme}/${vp.name}/client-card-disabled`,
+        );
+        expect(
+          Math.abs(uncheckedM.leftInset - checkedM.rightInset),
+          `${theme}/${vp.name}/client-card horizontal symmetry`,
+        ).toBeLessThanOrEqual(0.75);
+        await assertNoHorizontalOverflow(page);
+      }
+
+      // 2. Client edit page (/clients/101, FormSwitchField #enabled) via SPA navigation
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.locator('a[href="/clients/101"]').first().click();
+      await expect(page).toHaveURL(/\/clients\/101$/);
+      const clientEnabledSwitch = page.locator('button[role="switch"]#enabled');
+      const clientChecked = await measureSwitch(
+        clientEnabledSwitch,
+        "checked",
+        `${theme}/client-edit-initial`,
+      );
+      await clientEnabledSwitch.click();
+      const clientUnchecked = await measureSwitch(
+        clientEnabledSwitch,
+        "unchecked",
+        `${theme}/client-edit-toggled`,
+      );
+      expect(
+        Math.abs(clientUnchecked.leftInset - clientChecked.rightInset),
+        `${theme}/client-edit horizontal symmetry`,
+      ).toBeLessThanOrEqual(0.75);
+      await page.setViewportSize({ width: 320, height: 700 });
+      await assertNoHorizontalOverflow(page);
+
+      // 3. Admin General (/admin/general, FormSwitchField #prometheus & #json)
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.locator('nav a[href="/admin"]').click();
+      await expect(page).toHaveURL(/\/admin/);
+      await page.locator('a[href="/admin/general"]').first().click();
+      await expect(page).toHaveURL(/\/admin\/general$/);
+
+      const prometheusSwitch = page.locator('button[role="switch"]#prometheus');
+      const jsonSwitch = page.locator('button[role="switch"]#json');
+      const promUnchecked = await measureSwitch(
+        prometheusSwitch,
+        "unchecked",
+        `${theme}/admin-general-prometheus-initial`,
+      );
+      await measureSwitch(
+        jsonSwitch,
+        "checked",
+        `${theme}/admin-general-json-initial`,
+      );
+      await prometheusSwitch.click();
+      const promChecked = await measureSwitch(
+        prometheusSwitch,
+        "checked",
+        `${theme}/admin-general-prometheus-toggled`,
+      );
+      expect(
+        Math.abs(promUnchecked.leftInset - promChecked.rightInset),
+        `${theme}/admin-general horizontal symmetry`,
+      ).toBeLessThanOrEqual(0.75);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await assertNoHorizontalOverflow(page);
+
+      // 4. Admin Interface (/admin/interface, FormSwitchField #firewallEnabled & #egressWarp)
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.locator('a[href="/admin/interface"]').first().click();
+      await expect(page).toHaveURL(/\/admin\/interface$/);
+
+      const firewallSwitch = page.locator(
+        'button[role="switch"]#firewallEnabled',
+      );
+      const warpSwitch = page.locator('button[role="switch"]#egressWarp');
+      const fwChecked = await measureSwitch(
+        firewallSwitch,
+        "checked",
+        `${theme}/admin-interface-firewall-initial`,
+      );
+      const warpUnchecked = await measureSwitch(
+        warpSwitch,
+        "unchecked",
+        `${theme}/admin-interface-warp-initial`,
+      );
+      expect(
+        Math.abs(warpUnchecked.leftInset - fwChecked.rightInset),
+        `${theme}/admin-interface horizontal symmetry`,
+      ).toBeLessThanOrEqual(0.75);
+
+      await warpSwitch.click();
+      await measureSwitch(
+        warpSwitch,
+        "checked",
+        `${theme}/admin-interface-warp-toggled`,
+      );
+      await page.setViewportSize({ width: 320, height: 700 });
+      await assertNoHorizontalOverflow(page);
+    }
+
+    await setThemeCookie(page, "light", BASE_URL);
+    errors.assertClean();
+  });
 });
