@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"net"
 	"net/netip"
+	"sync"
 	"testing"
 	"time"
 )
@@ -162,4 +163,98 @@ func TestUDPProxyStopIsIdempotent(t *testing.T) {
 	}
 	proxy.Stop()
 	proxy.Stop()
+}
+
+type portRecorder struct {
+	conn  *net.UDPConn
+	mu    sync.Mutex
+	ports map[uint16]struct{}
+}
+
+func startPortRecorder(t *testing.T, reply func(conn *net.UDPConn, packet []byte, source netip.AddrPort)) *portRecorder {
+	t.Helper()
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatalf("unable to listen: %v", err)
+	}
+	recorder := &portRecorder{conn: conn, ports: map[uint16]struct{}{}}
+	t.Cleanup(func() { conn.Close() })
+	go func() {
+		buf := make([]byte, BufferSize)
+		for {
+			n, source, err := conn.ReadFromUDPAddrPort(buf)
+			if err != nil {
+				return
+			}
+			recorder.mu.Lock()
+			recorder.ports[source.Port()] = struct{}{}
+			recorder.mu.Unlock()
+			if reply != nil {
+				reply(conn, buf[:n], source)
+			}
+		}
+	}()
+	return recorder
+}
+
+func (r *portRecorder) distinctPorts() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.ports)
+}
+
+func sendHandshakes(t *testing.T, timeout time.Duration, target netip.AddrPort) {
+	t.Helper()
+	key := []byte("Ic0OGtSf1BdMmMDzs7GmYRuPS/HGmNXsSU9EOWEeuQI=")
+	proxy := NewUDPProxy(UDPProxyConfig{
+		Target:                   target,
+		Key:                      key,
+		Masking:                  MaskingNone,
+		MaxDummy:                 DefaultMaxDummy,
+		HandshakeResponseTimeout: timeout,
+		Logf:                     t.Logf,
+	})
+	if err := proxy.Start(); err != nil {
+		t.Fatalf("unable to start proxy: %v", err)
+	}
+	defer proxy.Stop()
+
+	client, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: int(proxy.ListenPort())})
+	if err != nil {
+		t.Fatalf("unable to dial proxy: %v", err)
+	}
+	defer client.Close()
+	for range 12 {
+		if _, err := client.Write(handshakePacket(148)); err != nil {
+			t.Fatalf("unable to send: %v", err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func TestUDPProxyChangesSourcePortWhenHandshakeUnanswered(t *testing.T) {
+	silent := startPortRecorder(t, nil)
+	sendHandshakes(t, 300*time.Millisecond, silent.conn.LocalAddr().(*net.UDPAddr).AddrPort())
+	if ports := silent.distinctPorts(); ports < 3 {
+		t.Fatalf("source ports used against a silent server: %d, want at least 3", ports)
+	}
+}
+
+func TestUDPProxyKeepsSourcePortWhenHandshakeAnswered(t *testing.T) {
+	key := []byte("Ic0OGtSf1BdMmMDzs7GmYRuPS/HGmNXsSU9EOWEeuQI=")
+	obfuscator := NewObfuscator(key)
+	answering := startPortRecorder(t, func(conn *net.UDPConn, packet []byte, source netip.AddrPort) {
+		buf := make([]byte, BufferSize)
+		length := obfuscator.Decode(buf, copy(buf, packet), 0)
+		if length < 4 {
+			return
+		}
+		buf[0] = TypeHandshakeResponse
+		length = obfuscator.Encode(buf, length, DefaultMaxDummy, 0)
+		conn.WriteToUDPAddrPort(buf[:length], source)
+	})
+	sendHandshakes(t, 300*time.Millisecond, answering.conn.LocalAddr().(*net.UDPAddr).AddrPort())
+	if ports := answering.distinctPorts(); ports != 1 {
+		t.Fatalf("source ports used against an answering server: %d, want 1", ports)
+	}
 }

@@ -16,6 +16,8 @@ export const OBFUSCATOR_VERBOSITY = [
   'trace',
 ] as const;
 
+export const OBFUSCATOR_KEY_PATTERN = /^[A-Za-z0-9._~-]+$/;
+
 export type ObfuscationMode = (typeof OBFUSCATION_MODES)[number];
 
 export type ObfuscationMasking = (typeof OBFUSCATION_MASKINGS)[number];

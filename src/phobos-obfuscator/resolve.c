@@ -21,7 +21,6 @@
 
 #define RESOLVE_RETRY_START_DELAY_SEC 1
 #define RESOLVE_RETRY_MAX_DELAY_SEC 20
-#define RESOLVE_RETRY_TOTAL_SEC 120
 
 socklen_t sockaddr_size(const struct sockaddr_storage *ss) {
     return ss->ss_family == AF_INET6 ? (socklen_t)sizeof(struct sockaddr_in6)
@@ -405,17 +404,11 @@ static int sleep_interruptible(int seconds, const volatile sig_atomic_t *stop) {
 
 int resolve_host_wait(const char *host, int family, resolved_host_t *out, const volatile sig_atomic_t *stop) {
     int delay = RESOLVE_RETRY_START_DELAY_SEC;
-    int waited = 0;
     for (;;) {
         if (resolve_host(host, family, out) == 0) return 0;
         if (stop && *stop) return -1;
-        if (waited >= RESOLVE_RETRY_TOTAL_SEC) {
-            log(LL_ERROR, "Can't resolve '%s': DNS/network still unavailable after %d seconds of retries", host, waited);
-            return -1;
-        }
         log(LL_WARN, "Can't resolve '%s' (network not ready?), retrying in %d s", host, delay);
         if (sleep_interruptible(delay, stop) != 0) return -1;
-        waited += delay;
         delay *= 2;
         if (delay > RESOLVE_RETRY_MAX_DELAY_SEC) delay = RESOLVE_RETRY_MAX_DELAY_SEC;
     }

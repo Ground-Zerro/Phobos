@@ -1393,6 +1393,7 @@ static int parse_tcp_bindings(socks5_context_t *ctx, obfuscator_config_t *config
 int socks5_start(socks5_context_t *ctx, obfuscator_config_t *config,
                  char *xor_key, int key_length, struct sockaddr_in *forward_addr,
                  in_addr_t listen_addr, uint16_t listen_port) {
+    init_crc8_table();
     ctx->config = config;
     ctx->xor_key = xor_key;
     ctx->key_length = key_length;

@@ -1,6 +1,6 @@
 {
   "name": "phoboswg",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "PhobosWG — WireGuard VPN + Web-based Admin UI with traffic obfuscation.",
   "private": true,
   "type": "module",

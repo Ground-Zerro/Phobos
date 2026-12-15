@@ -7,6 +7,9 @@
 #include "masking.h"
 #include "masking_stun.h"
 #include "obfuscation.h"
+#include "runtime.h"
+
+#define STUN_UNBOUND_REPLIES_PER_SEC 50
 
 static uint32_t crc32_table[256];
 static volatile int crc32_table_initialized = 0;
@@ -153,6 +156,17 @@ static void stun_send_logged(send_data_callback_t cb, uint8_t *buffer, int len,
     }
 }
 
+static int unbound_reply_allowed(void) {
+    static _Thread_local long window_start;
+    static _Thread_local int replies;
+    long now = now_ms();
+    if (now - window_start >= 1000) {
+        window_start = now;
+        replies = 0;
+    }
+    return replies++ < STUN_UNBOUND_REPLIES_PER_SEC;
+}
+
 void stun_on_handshake_req(obfuscator_config_t *config,
                                 client_entry_t *client,
                                 direction_t direction,
@@ -184,7 +198,7 @@ int stun_on_data_unwrap(uint8_t *buffer, int length,
 
     switch (stun_type) {
     case STUN_BINDING_REQ: {
-        // Received STUN Binding Request from client, send Binding Success Response
+        if (!client && !unbound_reply_allowed()) return 0;
         log(LL_TRACE, "Received STUN Binding Request from %s:%d", ipv4_text(src_addr->sin_addr).s, ntohs(src_addr->sin_port));
         uint8_t txid[12];
         memcpy(txid, buffer + 8, 12);

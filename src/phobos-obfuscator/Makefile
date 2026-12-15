@@ -24,7 +24,7 @@ endif
 ifdef STATIC
   LDFLAGS += -static -static-libgcc
 endif
-OBJS = wg-obfuscator.o config.o masking.o masking_stun.o masking_media.o threading.o resolve.o runtime.o socks5.o socks5_mask.o socks5_proto.o
+OBJS = wg-obfuscator.o log.o config.o masking.o masking_stun.o masking_media.o threading.o resolve.o runtime.o socks5.o socks5_mask.o socks5_proto.o
 EXEDIR = .
 
 EXTRA_CFLAGS ?=

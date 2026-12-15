@@ -19,23 +19,29 @@ import (
 
 type SocketControl func(network, address string, c syscall.RawConn) error
 
+const HandshakeResponseTimeout = 12 * time.Second
+
 type UDPProxyConfig struct {
-	Target          netip.AddrPort
-	Key             []byte
-	Masking         Masking
-	Media           MediaParams
-	MaxDummy        int
-	ObfuscateBytes  int
-	UpstreamControl SocketControl
-	Logf            func(format string, args ...any)
+	Target                   netip.AddrPort
+	Key                      []byte
+	Masking                  Masking
+	Media                    MediaParams
+	MaxDummy                 int
+	ObfuscateBytes           int
+	HandshakeResponseTimeout time.Duration
+	UpstreamControl          SocketControl
+	Logf                     func(format string, args ...any)
 }
 
 type UDPProxy struct {
 	config UDPProxyConfig
 
 	listener   *net.UDPConn
-	upstream   *net.UDPConn
+	upstream   atomic.Pointer[net.UDPConn]
 	listenPort uint16
+	started    time.Time
+
+	handshakeUnansweredSince atomic.Int64
 
 	maskerMu sync.Mutex
 	masker   Masker
@@ -75,15 +81,15 @@ func (p *UDPProxy) Start() error {
 		return fmt.Errorf("unable to open loopback socket: %w", err)
 	}
 
-	dialer := net.Dialer{Control: p.config.UpstreamControl}
-	conn, err := dialer.DialContext(context.Background(), "udp", p.config.Target.String())
+	upstream, err := p.dialUpstream()
 	if err != nil {
 		listener.Close()
 		return fmt.Errorf("unable to open upstream socket: %w", err)
 	}
 
 	p.listener = listener
-	p.upstream = conn.(*net.UDPConn)
+	p.upstream.Store(upstream)
+	p.started = time.Now()
 	p.listenPort = uint16(listener.LocalAddr().(*net.UDPAddr).Port)
 	p.masker = NewMasker(p.config.Masking, p.config.Media)
 	p.running.Store(true)
@@ -104,7 +110,7 @@ func (p *UDPProxy) Stop() {
 	}
 	close(p.done)
 	p.listener.Close()
-	p.upstream.Close()
+	p.upstream.Load().Close()
 	p.wait.Wait()
 	p.config.Logf("Obfuscator stopped: 127.0.0.1:%d -> %v", p.listenPort, p.config.Target)
 }
@@ -117,8 +123,45 @@ func (p *UDPProxy) spawn(loop func()) {
 	}()
 }
 
+func (p *UDPProxy) dialUpstream() (*net.UDPConn, error) {
+	dialer := net.Dialer{Control: p.config.UpstreamControl}
+	conn, err := dialer.DialContext(context.Background(), "udp", p.config.Target.String())
+	if err != nil {
+		return nil, err
+	}
+	return conn.(*net.UDPConn), nil
+}
+
+func (p *UDPProxy) prepareHandshake() {
+	timeout := p.config.HandshakeResponseTimeout
+	if timeout <= 0 {
+		return
+	}
+	now := int64(time.Since(p.started)) + 1
+	since := p.handshakeUnansweredSince.Load()
+	if since == 0 {
+		p.handshakeUnansweredSince.Store(now)
+		return
+	}
+	if time.Duration(now-since) < timeout {
+		return
+	}
+	p.handshakeUnansweredSince.Store(now)
+	fresh, err := p.dialUpstream()
+	if err != nil {
+		p.config.Logf("Obfuscator: unable to open a new upstream socket, keeping the current source port: %v", err)
+		return
+	}
+	p.upstream.Swap(fresh).Close()
+	if !p.running.Load() {
+		fresh.Close()
+		return
+	}
+	p.config.Logf("Obfuscator: no handshake response for %v, switched to a new source port", timeout)
+}
+
 func (p *UDPProxy) sendToServer(packet []byte) (int, error) {
-	return p.upstream.Write(packet)
+	return p.upstream.Load().Write(packet)
 }
 
 func (p *UDPProxy) sendToClient(packet []byte) (int, error) {
@@ -169,6 +212,9 @@ func (p *UDPProxy) clientLoop() {
 		if length < 0 {
 			continue
 		}
+		if packetType == TypeHandshake {
+			p.prepareHandshake()
+		}
 		if p.masker != nil {
 			length = p.wrap(buf, length, packetType == TypeHandshake)
 			if length <= 0 {
@@ -186,8 +232,12 @@ func (p *UDPProxy) serverLoop() {
 	buf := make([]byte, BufferSize)
 	obfuscator := NewObfuscator(p.config.Key)
 	for {
-		n, err := p.upstream.Read(buf)
+		upstream := p.upstream.Load()
+		n, err := upstream.Read(buf)
 		if err != nil {
+			if p.running.Load() && upstream != p.upstream.Load() {
+				continue
+			}
 			p.fail("upstream read", err)
 			return
 		}
@@ -217,6 +267,9 @@ func (p *UDPProxy) serverLoop() {
 		if length < 4 || !IsKnownPacketType(PacketType(buf)) {
 			p.reject("key", n)
 			continue
+		}
+		if p.handshakeUnansweredSince.Load() != 0 {
+			p.handshakeUnansweredSince.Store(0)
 		}
 		if _, err := p.sendToClient(buf[:length]); err != nil {
 			p.fail("loopback write", err)

@@ -62,8 +62,18 @@ func (b *stickyBinder) controlAndTrack(network, address string, c syscall.RawCon
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	socket := stickySocket{raw: c, family: familyOf(network)}
-	b.tracked = append(b.tracked, socket)
+	b.tracked = append(openSockets(b.tracked), socket)
 	return b.apply(socket)
+}
+
+func openSockets(sockets []stickySocket) []stickySocket {
+	open := sockets[:0]
+	for _, socket := range sockets {
+		if socket.raw.Control(func(uintptr) {}) == nil {
+			open = append(open, socket)
+		}
+	}
+	return open
 }
 
 func (b *stickyBinder) apply(socket stickySocket) error {
@@ -183,14 +193,15 @@ func startObfuscation(config *conf.Config, ourLUID winipcfg.LUID) (*obfuscation,
 			return nil, err
 		}
 		proxy := phobos.NewUDPProxy(phobos.UDPProxyConfig{
-			Target:          target,
-			Key:             []byte(settings.Key),
-			Masking:         settings.Masking,
-			Media:           settings.MediaParams(),
-			MaxDummy:        int(settings.MaxDummy),
-			ObfuscateBytes:  int(settings.ObfuscateBytes),
-			UpstreamControl: o.binder.controlAndTrack,
-			Logf:            log.Printf,
+			Target:                   target,
+			Key:                      []byte(settings.Key),
+			Masking:                  settings.Masking,
+			Media:                    settings.MediaParams(),
+			MaxDummy:                 int(settings.MaxDummy),
+			ObfuscateBytes:           int(settings.ObfuscateBytes),
+			HandshakeResponseTimeout: phobos.HandshakeResponseTimeout,
+			UpstreamControl:          o.binder.controlAndTrack,
+			Logf:                     log.Printf,
 		})
 		if err := proxy.Start(); err != nil {
 			o.stop()

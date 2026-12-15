@@ -8,9 +8,12 @@
 package cref
 
 /*
+#define _GNU_SOURCE
 #include <stdint.h>
 #include <string.h>
 #include <arpa/inet.h>
+#include "log.c"
+#include "runtime.c"
 #include "masking_stun.c"
 #include "masking_media.c"
 #include "socks5_mask.c"

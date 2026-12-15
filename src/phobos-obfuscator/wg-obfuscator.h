@@ -19,8 +19,19 @@
 #include <poll.h>
 #endif
 
-#define WG_OBFUSCATOR_VERSION "1.4.1"
-#define WG_OBFUSCATOR_GIT_REPO "https://github.com/ClusterM/wg-obfuscator"
+#define WG_OBFUSCATOR_VERSION "1.5.0"
+
+#ifdef COMMIT
+#define WG_OBFUSCATOR_COMMIT_TEXT " (commit " COMMIT ")"
+#else
+#define WG_OBFUSCATOR_COMMIT_TEXT ""
+#endif
+#ifdef ARCH
+#define WG_OBFUSCATOR_ARCH_TEXT " (" ARCH ")"
+#else
+#define WG_OBFUSCATOR_ARCH_TEXT ""
+#endif
+#define WG_OBFUSCATOR_VERSION_TEXT "PhobosWG v" WG_OBFUSCATOR_VERSION WG_OBFUSCATOR_COMMIT_TEXT WG_OBFUSCATOR_ARCH_TEXT
 
 #define LL_DEFAULT      LL_INFO
 
@@ -33,6 +44,7 @@
 
 #define MAX_CLIENTS_DEFAULT             1024
 #define IDLE_TIMEOUT_DEFAULT            300000
+#define RERESOLVE_INTERVAL              300000
 #define MAX_DUMMY_LENGTH_DATA_DEFAULT   4
 
 #define MEDIA_PAYLOAD_TYPE_DEFAULT      0
@@ -47,18 +59,12 @@
 #define LL_DEBUG        3
 #define LL_TRACE        4
 
-#define log(level, fmt, ...) { if (verbose >= (level))       \
-    fprintf(stderr, "[%s][%c] " fmt "\n", section_name,      \
-    (                                                               \
-          (level) == LL_ERROR ? 'E'                                 \
-        : (level) == LL_WARN  ? 'W'                                 \
-        : (level) == LL_INFO  ? 'I'                                 \
-        : (level) == LL_DEBUG ? 'D'                                 \
-        : (level) == LL_TRACE ? 'T'                                 \
-        : '?'                                                       \
-    ), ##__VA_ARGS__);                                              \
-}
-#define trace(fmt, ...) if (verbose >= LL_TRACE) fprintf(stderr, fmt, ##__VA_ARGS__)
+void log_init(void);
+void log_write(int level, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
+#define log(level, fmt, ...) do {                                   \
+    if (verbose >= (level)) log_write((level), fmt, ##__VA_ARGS__); \
+} while (0)
 #define serror_level(level, fmt, ...) log(level, fmt " - %s (%d)", ##__VA_ARGS__, strerror(errno), errno)
 #define serror(fmt, ...) serror_level(LL_ERROR, fmt, ##__VA_ARGS__)
 
@@ -109,6 +115,7 @@ typedef struct {
     int static_spec_count;
     int max_clients;
     long idle_timeout;
+    long in_timeout;
     int max_dummy_length_data;
     int obfuscate_bytes;
     uint32_t fwmark;
@@ -140,26 +147,28 @@ typedef struct {
     uint8_t masking_handler_set;
 } obfuscator_config_t;
 
-typedef struct {
+typedef struct client_entry {
     struct sockaddr_in client_addr;
     int server_sock;
     masking_handler_t *masking_handler;
     uint8_t version;
-    uint8_t handshaked          : 1;
-    uint8_t handshake_direction : 1;
-    uint8_t client_obfuscated   : 1;
-    uint8_t server_obfuscated   : 1;
-    uint8_t is_static           : 1;
+    uint8_t handshaked;
+    uint8_t handshake_direction;
+    uint8_t client_obfuscated;
+    uint8_t server_obfuscated;
+    uint8_t is_static;
+    uint8_t retired;
     long last_activity_time;
     long last_handshake_request_time;
+    long handshake_unanswered_since;
     long last_masking_timer_time;
+    unsigned int retire_epoch;
+    struct client_entry *maintenance_next;
     uint8_t masking_priv[32];
     UT_hash_handle hh;
 } client_entry_t;
 
 extern int verbose;
 extern char section_name[256];
-
-void print_version(void);
 
 #endif

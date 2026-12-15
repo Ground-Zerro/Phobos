@@ -48,6 +48,7 @@ set(WG_OBFUSCATOR_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../../../../src/phobos-obfusc
 add_library(libwg-obfuscator.so SHARED
     "${WG_OBFUSCATOR_JNI}/wg-obfuscator-jni.c"
     "${WG_OBFUSCATOR_JNI}/wg-obfuscator-socks5-jni.c"
+    "${WG_OBFUSCATOR_SRC}/log.c"
     "${WG_OBFUSCATOR_SRC}/socks5.c"
     "${WG_OBFUSCATOR_SRC}/socks5_proto.c"
     "${WG_OBFUSCATOR_SRC}/socks5_mask.c"

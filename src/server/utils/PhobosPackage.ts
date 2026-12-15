@@ -6,7 +6,10 @@ import { createGzip } from 'node:zlib';
 import tar from 'tar-stream';
 import { createLogger } from './logger';
 
-import { buildSocks5ObfConf, buildWireguardObfConf } from './clientConfig';
+import {
+  buildRouterWireguardObfConf,
+  buildSocks5ObfConf,
+} from './clientConfig';
 import { readTlsOrigin, isUntrustedTls } from '~~/server/utils/TlsInfo';
 
 const PACKAGE_DEBUG = createLogger('PhobosPackage');
@@ -227,7 +230,7 @@ class PhobosPackageService {
       );
       pack.entry(
         { name: `${pkgRoot}/wg-obfuscator.conf`, mode: 0o600 },
-        buildWireguardObfConf(preset, iface)
+        buildRouterWireguardObfConf(preset, iface)
       );
     }
 
