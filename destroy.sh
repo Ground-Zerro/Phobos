@@ -48,10 +48,14 @@ printf '│                                             │\n'
 printf '│  Other Docker workloads remain untouched.   │\n'
 printf '└─────────────────────────────────────────────┘\n'
 printf '\e[0m'
+PASTED_AHEAD=0
+while read -r -t 0.2 _ < /dev/tty; do PASTED_AHEAD=1; done 2>/dev/null
+[ "$PASTED_AHEAD" -eq 0 ] \
+    || warn "Text pasted together with this command was ignored; run it again after removal"
 printf '\nType YES to continue: '
 { read -r CONFIRM < /dev/tty; } 2>/dev/null \
     || fail "No terminal to confirm from. Run it in an interactive shell."
-[ "$CONFIRM" = "YES" ] || { warn "Aborted."; exit 0; }
+[ "$CONFIRM" = "YES" ] || fail "Aborted: removal not confirmed"
 
 cd /
 
@@ -171,6 +175,8 @@ fi
 printf '\n\e[1;32m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\e[0m\n'
 printf '\e[1;32m  PhobosWG fully removed from this server\e[0m\n'
 printf '\e[1;32m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\e[0m\n\n'
+printf '  To install again:\n'
+printf '  curl -fsSL https://raw.githubusercontent.com/Ground-Zerro/Phobos/main/deploy.sh | sudo bash\n\n'
 
 if [ "$HAS_DOCKER" -eq 1 ]; then
     REMAINING_CT=$(docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^(phobos$|phobos-)' || true)

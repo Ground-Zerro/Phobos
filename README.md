@@ -67,6 +67,12 @@ curl -fsSL https://raw.githubusercontent.com/Ground-Zerro/Phobos/main/destroy.sh
 
 The script asks you to type `YES` and removes only PhobosWG: its container, volumes, image and `/opt/phoboswg`. Docker and other containers stay in place.
 
+To reinstall, run removal and deployment as one command. Deployment starts only after you confirm the removal:
+
+```shell
+curl -fsSL https://raw.githubusercontent.com/Ground-Zerro/Phobos/main/destroy.sh | sudo bash && curl -fsSL https://raw.githubusercontent.com/Ground-Zerro/Phobos/main/deploy.sh | sudo bash
+```
+
 ## Documentation
 
 Technical documents are in Russian.
@@ -160,6 +166,12 @@ curl -fsSL https://raw.githubusercontent.com/Ground-Zerro/Phobos/main/destroy.sh
 ```
 
 Скрипт попросит ввести `YES` и удалит только PhobosWG: контейнер, тома, образ и `/opt/phoboswg`. Docker и другие контейнеры останутся.
+
+Чтобы переустановить, запустите удаление и установку одной командой. Установка начнётся, только если вы подтвердите удаление:
+
+```shell
+curl -fsSL https://raw.githubusercontent.com/Ground-Zerro/Phobos/main/destroy.sh | sudo bash && curl -fsSL https://raw.githubusercontent.com/Ground-Zerro/Phobos/main/deploy.sh | sudo bash
+```
 
 ## Документация
 

@@ -331,6 +331,12 @@ log "Pulling image"
 docker compose -f "$COMPOSE_FILE" pull
 ok "Image pulled"
 
+EXISTING_DATA=0
+if docker volume inspect "${COMPOSE_PROJECT_NAME}_phobos_etc_wireguard" >/dev/null 2>&1; then
+  EXISTING_DATA=1
+  warn "Existing PhobosWG data found: the admin account, clients and TLS settings are kept"
+fi
+
 start_load_watchdog
 
 log "Starting stack (compose=$COMPOSE_FILE)"
@@ -346,20 +352,24 @@ printf '\e[1;32m  PhobosWG deployed successfully\e[0m\n'
 printf '\e[1;32m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\e[0m\n'
 printf '\n'
 
-if [ "$INIT_ENABLED" = "true" ]; then
+if [ "$EXISTING_DATA" -eq 0 ] && [ "$INIT_ENABLED" != "true" ]; then
+  printf '\e[1;33m  >>> Open in browser to complete initial setup: <<<\e[0m\n'
+else
   printf '\e[1;33m  >>> Open in browser to log in: <<<\e[0m\n'
-  printf '\e[1;37m  http://%s:%s/\e[0m\n' "$PANEL_HOST" "$UI_PORT"
-  printf '\n'
+fi
+printf '\e[1;37m  http://%s:%s/\e[0m\n' "$PANEL_HOST" "$UI_PORT"
+printf '\n'
+
+if [ "$EXISTING_DATA" -eq 1 ]; then
+  printf '\e[0;33m  The previous installation was not removed: log in with its admin account.\e[0m\n'
+  printf '\e[0;33m  For a clean install run destroy.sh first, then deploy.sh again.\e[0m\n'
+elif [ "$INIT_ENABLED" = "true" ]; then
   printf '  Username    : %s\n' "$INIT_USERNAME"
   printf '  Password    : %s\n' "$INIT_PASSWORD"
   printf '\n'
   printf '\e[0;33m  Note: to configure domain and TLS certificate go to\e[0m\n'
   printf '\e[0;33m  Admin → Interface after login.\e[0m\n'
-  printf '\e[0;33m  Credentials above apply on first deploy only (new database).\e[0m\n'
 else
-  printf '\e[1;33m  >>> Open in browser to complete initial setup: <<<\e[0m\n'
-  printf '\e[1;37m  http://%s:%s/\e[0m\n' "$PANEL_HOST" "$UI_PORT"
-  printf '\n'
   printf '  The setup wizard will guide you through:\n'
   printf '    1. Create admin account (username + password)\n'
   printf '    2. Set server host (IP address or domain name)\n'
