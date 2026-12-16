@@ -49,6 +49,8 @@
     "setupConfigDesc": "Please enter the public hostname or address. It is used for display and TLS; clients connect via the obfuscator port.",
     "createAccount": "Create Account",
     "hostDesc": "Public hostname or IP (e.g. for the web UI and certificates)",
+    "hostUnresolved": "Domain {host} is not found in DNS. Create a DNS record pointing to this server ({server}) or enter the server IP address.",
+    "hostElsewhere": "Domain {host} points to {resolved}, not to this server ({server}). Fix the DNS record or enter the server IP address.",
     "tls": {
       "desc": "Configure a TLS certificate to enable secure HTTPS access. Without HTTPS, login is blocked by default.",
       "selfSigned": "Self-signed certificate",
@@ -200,7 +202,6 @@
       "desc": "Replace the active HTTPS certificate or switch to plain HTTP.",
       "current": "Active certificate",
       "apply": "Apply TLS configuration",
-      "applied": "TLS configuration applied. Server is restarting.",
       "appliedRestart": "TLS configuration applied. Server is restarting; reopen {url} in a few seconds.",
       "origin": {
         "self-signed": "Self-signed",

@@ -3,10 +3,10 @@ export default defineSetupEventHandler('tls', async ({ event }) => {
     event,
     validateZod(TlsModeSchema, event)
   );
-  const httpsUrl = await applyTlsMode(body);
+  await applyTlsMode(body);
   await Database.general.setSetupStep(0);
-  if (httpsUrl) {
+  if (body.mode !== 'skip') {
     scheduleNodeRestart();
   }
-  return { success: true, httpsUrl };
+  return { success: true };
 });

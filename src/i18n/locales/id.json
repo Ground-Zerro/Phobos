@@ -49,6 +49,8 @@
     "setupConfigDesc": "Silakan masukkan informasi host dan port. Ini akan digunakan untuk konfigurasi klien saat mengatur WireGuard di perangkat mereka.",
     "createAccount": "Buat Akun",
     "hostDesc": "Hostname publik yang akan digunakan klien untuk terhubung",
+    "hostUnresolved": "Domain {host} tidak ditemukan di DNS. Buat catatan DNS yang mengarah ke server ini ({server}) atau masukkan alamat IP server.",
+    "hostElsewhere": "Domain {host} mengarah ke {resolved}, bukan ke server ini ({server}). Perbaiki catatan DNS atau masukkan alamat IP server.",
     "tls": {
       "desc": "Siapkan sertifikat TLS untuk mengaktifkan akses HTTPS yang aman. Tanpa HTTPS, proses masuk diblokir secara bawaan.",
       "selfSigned": "Sertifikat bertanda tangan sendiri",
@@ -268,7 +270,6 @@
       "desc": "Ganti sertifikat HTTPS yang aktif atau kembali ke HTTP biasa.",
       "current": "Sertifikat aktif",
       "apply": "Terapkan konfigurasi TLS",
-      "applied": "Konfigurasi TLS diterapkan. Server sedang dimulai ulang.",
       "appliedRestart": "Konfigurasi TLS diterapkan. Server sedang dimulai ulang; buka kembali {url} dalam beberapa detik.",
       "origin": {
         "self-signed": "Bertanda tangan sendiri",

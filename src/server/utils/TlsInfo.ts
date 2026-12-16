@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from 'node:fs';
+import type { PanelTls } from './panelServer';
 
 const ORIGIN_PATH = '/app/certs/active/origin';
 const FULLCHAIN_PATH = '/app/certs/active/fullchain.pem';
@@ -54,4 +55,12 @@ export function isUntrustedTls(origin: TlsOrigin): boolean {
 
 export function hasActiveTlsCert(): boolean {
   return existsSync(FULLCHAIN_PATH) && existsSync(PRIVKEY_PATH);
+}
+
+export function readActiveTlsCert(): PanelTls | null {
+  if (!hasActiveTlsCert()) return null;
+  return {
+    cert: readFileSync(FULLCHAIN_PATH, 'utf8'),
+    key: readFileSync(PRIVKEY_PATH, 'utf8'),
+  };
 }

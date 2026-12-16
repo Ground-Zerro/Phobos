@@ -8,6 +8,10 @@ export default definePermissionEventHandler(
       event,
       validateZod(UserConfigUpdateSchema, event)
     );
+    const { host } = await Database.userConfigs.get();
+    if (data.host !== host) {
+      await assertHostPointsToServer(event, data.host);
+    }
     await Database.userConfigs.update(data);
     PhobosPackage.invalidate();
     await WireGuard.saveConfig();

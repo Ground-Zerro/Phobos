@@ -6,8 +6,8 @@ export default definePermissionEventHandler(
       event,
       validateZod(TlsModeSchema, event)
     );
-    const httpsUrl = await applyTlsMode(body);
+    await applyTlsMode(body);
     scheduleNodeRestart();
-    return { success: true, httpsUrl };
+    return { success: true };
   }
 );

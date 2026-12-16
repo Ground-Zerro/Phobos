@@ -49,6 +49,8 @@
     "setupConfigDesc": "Skriv inn vert- og portinformasjon. Dette brukes til klientkonfigurasjonen når du setter opp WireGuard på enhetene deres.",
     "createAccount": "Opprett konto",
     "hostDesc": "Offentlig vertsnavn klienter vil koble seg til",
+    "hostUnresolved": "Domenet {host} finnes ikke i DNS. Opprett en DNS-post som peker til denne serveren ({server}), eller skriv inn serverens IP-adresse.",
+    "hostElsewhere": "Domenet {host} peker til {resolved}, ikke til denne serveren ({server}). Rett DNS-posten eller skriv inn serverens IP-adresse.",
     "tls": {
       "desc": "Sett opp et TLS-sertifikat for å aktivere sikker HTTPS-tilgang. Uten HTTPS er innlogging blokkert som standard.",
       "selfSigned": "Selvsignert sertifikat",
@@ -268,7 +270,6 @@
       "desc": "Bytt ut det aktive HTTPS-sertifikatet eller gå tilbake til vanlig HTTP.",
       "current": "Aktivt sertifikat",
       "apply": "Bruk TLS-konfigurasjonen",
-      "applied": "TLS-konfigurasjonen er tatt i bruk. Serveren starter på nytt.",
       "appliedRestart": "TLS-konfigurasjonen er tatt i bruk. Serveren starter på nytt; åpne {url} igjen om noen sekunder.",
       "origin": {
         "self-signed": "Selvsignert",

@@ -123,6 +123,11 @@ export default defineNuxtConfig({
       '#db': fileURLToPath(new URL('./server/database/', import.meta.url)),
     },
   },
+  $production: {
+    nitro: {
+      entry: fileURLToPath(new URL('./server/entry.ts', import.meta.url)),
+    },
+  },
   alias: {
     // for typecheck reasons (https://github.com/nuxt/cli/issues/323)
     '#db': fileURLToPath(new URL('./server/database/', import.meta.url)),

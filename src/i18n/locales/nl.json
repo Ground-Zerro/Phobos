@@ -49,6 +49,8 @@
     "setupConfigDesc": "Voer alstublieft de host- en poortinformatie in. Dit wordt gebruikt voor de clientconfiguratie bij het instellen van WireGuard op hun apparaten.",
     "createAccount": "Account aanmaken",
     "hostDesc": "Publieke hostnaam waar clients verbinding mee maken",
+    "hostUnresolved": "Het domein {host} is niet gevonden in DNS. Maak een DNS-record aan dat naar deze server ({server}) wijst of voer het IP-adres van de server in.",
+    "hostElsewhere": "Het domein {host} wijst naar {resolved}, niet naar deze server ({server}). Corrigeer het DNS-record of voer het IP-adres van de server in.",
     "tls": {
       "desc": "Stel een TLS-certificaat in om veilige HTTPS-toegang mogelijk te maken. Zonder HTTPS is inloggen standaard geblokkeerd.",
       "selfSigned": "Zelfondertekend certificaat",
@@ -268,7 +270,6 @@
       "desc": "Vervang het actieve HTTPS-certificaat of schakel over naar gewone HTTP.",
       "current": "Actief certificaat",
       "apply": "TLS-configuratie toepassen",
-      "applied": "TLS-configuratie toegepast. De server herstart.",
       "appliedRestart": "TLS-configuratie toegepast. De server herstart; open {url} over enkele seconden opnieuw.",
       "origin": {
         "self-signed": "Zelfondertekend",

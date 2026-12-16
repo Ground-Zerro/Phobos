@@ -49,6 +49,8 @@
     "setupConfigDesc": "Inserisci le informazioni su host e porta. Saranno usate per la configurazione dei client quando imposteranno WireGuard sui loro dispositivi.",
     "createAccount": "Crea Account",
     "hostDesc": "Nome host pubblico a cui i client si connetteranno",
+    "hostUnresolved": "Il dominio {host} non è presente nel DNS. Crea un record DNS che punti a questo server ({server}) oppure inserisci l'indirizzo IP del server.",
+    "hostElsewhere": "Il dominio {host} punta a {resolved}, non a questo server ({server}). Correggi il record DNS oppure inserisci l'indirizzo IP del server.",
     "tls": {
       "desc": "Configura un certificato TLS per abilitare l'accesso sicuro via HTTPS. Senza HTTPS l'accesso è bloccato per impostazione predefinita.",
       "selfSigned": "Certificato autofirmato",
@@ -268,7 +270,6 @@
       "desc": "Sostituisci il certificato HTTPS attivo o torna al semplice HTTP.",
       "current": "Certificato attivo",
       "apply": "Applica configurazione TLS",
-      "applied": "Configurazione TLS applicata. Il server si sta riavviando.",
       "appliedRestart": "Configurazione TLS applicata. Il server si sta riavviando; riapri {url} tra qualche secondo.",
       "origin": {
         "self-signed": "Autofirmato",

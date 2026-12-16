@@ -48,12 +48,13 @@ const {
 async function apply(body: Record<string, string>) {
   submitting.value = true;
   try {
-    const result = await $fetch('/api/admin/tls', { method: 'post', body });
+    await $fetch('/api/admin/tls', { method: 'post', body });
+    const scheme = body.mode === 'skip' ? 'http' : 'https';
     toast.showToast({
       type: 'success',
-      message: result.httpsUrl
-        ? t('admin.tls.appliedRestart', { url: result.httpsUrl })
-        : t('admin.tls.applied'),
+      message: t('admin.tls.appliedRestart', {
+        url: `${scheme}://${window.location.host}/`,
+      }),
     });
     form.value?.reset();
     await refresh();

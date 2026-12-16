@@ -49,6 +49,8 @@
     "setupConfigDesc": "Vui lòng cung cấp host và cổng. Những thông tin này sẽ được sử dụng để cấu hình WireGuard cho người dùng trên thiết bị của họ.",
     "createAccount": "Tạo tài khoản",
     "hostDesc": "Tên miền công khai mà thiết bị sẽ kết nối tới",
+    "hostUnresolved": "Không tìm thấy tên miền {host} trong DNS. Hãy tạo bản ghi DNS trỏ đến máy chủ này ({server}) hoặc nhập địa chỉ IP của máy chủ.",
+    "hostElsewhere": "Tên miền {host} đang trỏ đến {resolved}, không phải máy chủ này ({server}). Hãy sửa bản ghi DNS hoặc nhập địa chỉ IP của máy chủ.",
     "tls": {
       "desc": "Thiết lập chứng chỉ TLS để bật truy cập HTTPS an toàn. Nếu không có HTTPS, việc đăng nhập bị chặn theo mặc định.",
       "selfSigned": "Chứng chỉ tự ký",
@@ -268,7 +270,6 @@
       "desc": "Thay chứng chỉ HTTPS đang dùng hoặc chuyển về HTTP thuần.",
       "current": "Chứng chỉ đang dùng",
       "apply": "Áp dụng cấu hình TLS",
-      "applied": "Đã áp dụng cấu hình TLS. Máy chủ đang khởi động lại.",
       "appliedRestart": "Đã áp dụng cấu hình TLS. Máy chủ đang khởi động lại; hãy mở lại {url} sau vài giây.",
       "origin": {
         "self-signed": "Tự ký",

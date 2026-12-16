@@ -88,14 +88,14 @@ const { pause, resume } = useIntervalFn(
 async function submit(body: Record<string, string>) {
   submitting.value = true;
   try {
-    const result = await $fetch('/api/setup/tls', { method: 'post', body });
-    if (result.httpsUrl) {
-      httpsUrl.value = result.httpsUrl;
+    await $fetch('/api/setup/tls', { method: 'post', body });
+    if (body.mode === 'skip') {
+      window.location.href = '/login';
+    } else {
+      httpsUrl.value = `https://${window.location.host}/login`;
       restarting.value = true;
       countdown.value = 25;
       resume();
-    } else {
-      window.location.href = '/login';
     }
   } catch (e) {
     toast.showToast({

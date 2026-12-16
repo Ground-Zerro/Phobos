@@ -1,4 +1,5 @@
 import { execFile as execFileCb } from 'node:child_process';
+import { X509Certificate } from 'node:crypto';
 import {
   access,
   mkdir,
@@ -14,8 +15,12 @@ import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { isIP } from 'is-ip';
 import { z } from 'zod';
+import { readActiveTlsCert, readTlsOrigin } from './TlsInfo';
 
 const CERT_ROOT = '/app/certs';
+const ACTIVE_LINK = join(CERT_ROOT, 'active');
+const SELF_SIGNED_DAYS = 825;
+const RENEW_BEFORE_MS = 30 * 24 * 60 * 60 * 1000;
 
 const runOpenssl = promisify(execFileCb);
 
@@ -56,13 +61,24 @@ async function storeCert(
 }
 
 async function activateCert(name: string) {
-  const activeLink = join(CERT_ROOT, 'active');
-  await rm(activeLink, { force: true });
-  await symlink(join(CERT_ROOT, name), activeLink);
+  await rm(ACTIVE_LINK, { force: true });
+  await symlink(join(CERT_ROOT, name), ACTIVE_LINK);
+}
+
+async function subjectAltNames(host: string) {
+  const iface = await Database.interfaces.get();
+  const names = new Set(
+    [host, iface.serverPublicIpV4, iface.serverPublicIpV6].filter(
+      (name): name is string => !!name
+    )
+  );
+  return [...names]
+    .map((name) => (isIP(name) ? `IP:${name}` : `DNS:${name}`))
+    .join(',');
 }
 
 async function generateSelfSigned(host: string) {
-  const san = isIP(host) ? `IP:${host}` : `DNS:${host}`;
+  const san = await subjectAltNames(host);
   const name = `self-${host.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
   const workDir = await mkdtemp(join(tmpdir(), 'phobos-cert-'));
   const certPath = join(workDir, 'cert.pem');
@@ -80,11 +96,17 @@ async function generateSelfSigned(host: string) {
       '-out',
       certPath,
       '-days',
-      '3650',
+      String(SELF_SIGNED_DAYS),
       '-subj',
       `/CN=${host}`,
       '-addext',
       `subjectAltName=${san}`,
+      '-addext',
+      'basicConstraints=critical,CA:FALSE',
+      '-addext',
+      'keyUsage=critical,digitalSignature,keyEncipherment',
+      '-addext',
+      'extendedKeyUsage=serverAuth',
     ]);
     const [cert, key] = await Promise.all([
       readFile(certPath, 'utf8'),
@@ -162,12 +184,11 @@ function installCertificate(
   }
 }
 
-export async function applyTlsMode(
-  request: TlsModeRequest
-): Promise<string | null> {
+export async function applyTlsMode(request: TlsModeRequest) {
   if (request.mode === 'skip') {
     await Database.general.setAllowInsecureHttpLogin(true);
-    return null;
+    await rm(ACTIVE_LINK, { force: true });
+    return;
   }
 
   await Database.general.setAllowInsecureHttpLogin(false);
@@ -180,9 +201,16 @@ export async function applyTlsMode(
     const firstLine = raw.split('\n').find((l) => l.trim().length > 0) ?? raw;
     throw createError({ statusCode: 400, statusMessage: firstLine });
   }
+}
 
-  const urlHost = host.includes(':') ? `[${host}]` : host;
-  return `https://${urlHost}:${WG_ENV.PORT}/login`;
+export async function renewExpiringSelfSigned() {
+  const active = readActiveTlsCert();
+  if (!active || readTlsOrigin() !== 'self-signed') return false;
+  const expiresAt = new X509Certificate(active.cert).validToDate.getTime();
+  if (expiresAt - Date.now() > RENEW_BEFORE_MS) return false;
+  const { host } = await Database.userConfigs.get();
+  await generateSelfSigned(host);
+  return true;
 }
 
 export function scheduleNodeRestart() {

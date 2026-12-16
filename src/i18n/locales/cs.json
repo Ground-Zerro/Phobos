@@ -49,6 +49,8 @@
     "setupConfigDesc": "Zadejte údaje o hostiteli a portu. Tyto informace budou použity pro konfiguraci klientů při nastavování WireGuard na jejich zařízeních.",
     "createAccount": "Vytvořit účet",
     "hostDesc": "Veřejný název hostitele, ke kterému se budou klienti připojovat",
+    "hostUnresolved": "Doména {host} nebyla v DNS nalezena. Vytvořte DNS záznam odkazující na tento server ({server}) nebo zadejte IP adresu serveru.",
+    "hostElsewhere": "Doména {host} odkazuje na {resolved}, nikoli na tento server ({server}). Opravte DNS záznam nebo zadejte IP adresu serveru.",
     "tls": {
       "desc": "Nastavte certifikát TLS, abyste povolili zabezpečený přístup přes HTTPS. Bez HTTPS je přihlášení ve výchozím stavu zablokováno.",
       "selfSigned": "Certifikát podepsaný svým vydavatelem",
@@ -268,7 +270,6 @@
       "desc": "Nahraďte aktivní certifikát HTTPS, nebo přejděte na prosté HTTP.",
       "current": "Aktivní certifikát",
       "apply": "Použít konfiguraci TLS",
-      "applied": "Konfigurace TLS byla použita. Server se restartuje.",
       "appliedRestart": "Konfigurace TLS byla použita. Server se restartuje; za několik sekund znovu otevřete {url}.",
       "origin": {
         "self-signed": "Podepsaný svým vydavatelem",

@@ -49,6 +49,8 @@
     "setupConfigDesc": "请输入服务器主机和端口信息。这些设置将用于客户端设备连接WireGuard时的配置。",
     "createAccount": "创建账户",
     "hostDesc": "客户端将连接到的公共主机名或IP地址",
+    "hostUnresolved": "DNS 中找不到域名 {host}。请创建指向本服务器（{server}）的 DNS 记录，或填写服务器 IP 地址。",
+    "hostElsewhere": "域名 {host} 指向 {resolved}，而不是本服务器（{server}）。请修正 DNS 记录，或填写服务器 IP 地址。",
     "tls": {
       "desc": "配置 TLS 证书以启用安全的 HTTPS 访问。未启用 HTTPS 时，默认禁止登录。",
       "selfSigned": "自签名证书",
@@ -268,7 +270,6 @@
       "desc": "替换当前生效的 HTTPS 证书，或切换回纯 HTTP。",
       "current": "当前证书",
       "apply": "应用 TLS 配置",
-      "applied": "TLS 配置已应用。服务器正在重启。",
       "appliedRestart": "TLS 配置已应用。服务器正在重启；请在几秒后重新打开 {url}。",
       "origin": {
         "self-signed": "自签名",

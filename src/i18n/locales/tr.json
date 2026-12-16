@@ -49,6 +49,8 @@
     "setupConfigDesc": "İstemci cihazların bağlanacağı Host ve Port bilgilerini girin.",
     "createAccount": "Hesap Oluştur",
     "hostDesc": "İstemcilerin bağlanacağı public hostname/IP",
+    "hostUnresolved": "{host} alan adı DNS'te bulunamadı. Bu sunucuyu ({server}) gösteren bir DNS kaydı oluşturun veya sunucunun IP adresini girin.",
+    "hostElsewhere": "{host} alan adı bu sunucuyu ({server}) değil, {resolved} adresini gösteriyor. DNS kaydını düzeltin veya sunucunun IP adresini girin.",
     "tls": {
       "desc": "Güvenli HTTPS erişimini etkinleştirmek için bir TLS sertifikası yapılandırın. HTTPS olmadan oturum açma varsayılan olarak engellenir.",
       "selfSigned": "Kendinden imzalı sertifika",
@@ -268,7 +270,6 @@
       "desc": "Etkin HTTPS sertifikasını değiştirin veya düz HTTP'ye geçin.",
       "current": "Etkin sertifika",
       "apply": "TLS yapılandırmasını uygula",
-      "applied": "TLS yapılandırması uygulandı. Sunucu yeniden başlıyor.",
       "appliedRestart": "TLS yapılandırması uygulandı. Sunucu yeniden başlıyor; birkaç saniye içinde {url} adresini yeniden açın.",
       "origin": {
         "self-signed": "Kendinden imzalı",

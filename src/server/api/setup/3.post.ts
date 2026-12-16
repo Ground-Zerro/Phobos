@@ -6,6 +6,7 @@ export default defineSetupEventHandler(3, async ({ event }) => {
     validateZod(UserConfigSetupSchema, event)
   );
 
+  await assertHostPointsToServer(event, host);
   await Database.userConfigs.update({ host });
 
   await Database.general.setSetupStep(4);
