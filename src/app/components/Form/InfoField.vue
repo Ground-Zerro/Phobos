@@ -7,7 +7,12 @@
       <IconsInfo class="size-4" />
     </BaseTooltip>
   </div>
-  <span :id="id" class="flex flex-col justify-center">{{ data }}</span>
+  <div
+    :id="id"
+    class="hr-inset flex min-h-10 select-all items-center break-all px-3 py-2 font-mono text-xs text-ink-2"
+  >
+    {{ data ?? '—' }}
+  </div>
 </template>
 
 <script lang="ts" setup>

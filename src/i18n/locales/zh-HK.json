@@ -39,7 +39,12 @@
     "confirmPassword": "確認新密碼",
     "loading": "載入中...",
     "2fa": "雙重認證",
-    "2faCode": "TOTP驗證碼"
+    "2faCode": "TOTP驗證碼",
+    "disabled": "已停用",
+    "close": "關閉",
+    "showPassword": "顯示密碼",
+    "hidePassword": "隱藏密碼",
+    "retry": "重試"
   },
   "setup": {
     "welcome": "歡迎首次設定PhobosWG",
@@ -56,7 +61,11 @@
   },
   "layout": {
     "toggleCharts": "顯示或隱藏圖表",
-    "donate": "贊助"
+    "donate": "贊助",
+    "primaryNav": "主導覽",
+    "adminNav": "管理分區",
+    "selectLanguage": "選擇語言",
+    "accountMenu": "帳戶選單"
   },
   "login": {
     "signIn": "登入",
@@ -99,7 +108,17 @@
     "copyInstallLink": "Copy install command",
     "installLinkCopied": "Install command copied to clipboard",
     "installLinkFailed": "Failed to generate install link",
-    "downloadPackage": "Download install package"
+    "downloadPackage": "Download install package",
+    "download": "下載",
+    "upload": "上載",
+    "clearSearch": "清除搜尋",
+    "edit": "編輯用戶端",
+    "online": "在線",
+    "offline": "離線",
+    "onlineWindowHint": "最近 3 分鐘內有活動或握手",
+    "staleWarning": "無法重新整理 — 顯示最後更新的資料",
+    "lastUpdated": "更新於 {time}",
+    "loadError": "載入用戶端失敗"
   },
   "dialog": {
     "change": "更改",

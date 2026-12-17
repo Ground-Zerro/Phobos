@@ -1,38 +1,83 @@
 <template>
-  <div class="relative">
-    <div class="relative flex h-full items-center">
-      <IconsMagnifyingGlass
-        class="absolute left-2.5 h-4 w-4 text-gray-400 dark:text-neutral-500"
-      />
-      <input
-        v-model="searchQuery"
-        type="text"
-        :placeholder="$t('client.search')"
-        class="w-full rounded bg-white px-8 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-gray-300 transition-all placeholder:text-gray-400 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-600 dark:bg-neutral-800 dark:text-white dark:ring-neutral-700 dark:placeholder:text-neutral-500 dark:focus:ring-red-700"
-        @input="updateSearch"
-      />
-      <button
-        v-if="searchQuery"
-        class="absolute right-2 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-gray-600 hover:bg-gray-300 hover:text-gray-800 dark:bg-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-600 dark:hover:text-neutral-100"
-        aria-label="Clear search"
-        @click="clearSearch"
-      >
-        <IconsClose class="h-3 w-3" />
-      </button>
+  <div class="relative w-full sm:w-64">
+    <IconsMagnifyingGlass
+      class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-4"
+    />
+    <input
+      v-model="searchQuery"
+      type="text"
+      :placeholder="$t('client.search')"
+      class="hr-control pl-9 pr-8"
+    />
+    <div
+      class="pointer-events-none absolute inset-y-0 right-1.5 flex items-center"
+    >
+      <Transition name="hr-clear-btn">
+        <button
+          v-if="searchQuery"
+          type="button"
+          class="hr-icon-action hr-clear-btn pointer-events-auto h-6 w-6 min-w-6 rounded-full"
+          :aria-label="$t('client.clearSearch')"
+          :title="$t('client.clearSearch')"
+          @click="clearSearch"
+        >
+          <IconsClose class="hr-clear-btn-icon size-3.5" />
+        </button>
+      </Transition>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 const clientsStore = useClientsStore();
-const searchQuery = ref('');
 
-const updateSearch = useDebounceFn(() => {
-  clientsStore.setSearchQuery(searchQuery.value);
-}, 300);
+const searchQuery = computed({
+  get: () => clientsStore.filterQuery,
+  set: (value: string) => clientsStore.setSearchQuery(value),
+});
 
 function clearSearch() {
-  searchQuery.value = '';
   clientsStore.setSearchQuery('');
 }
 </script>
+
+<style scoped lang="css">
+.hr-clear-btn:active:not(:disabled) {
+  scale: none;
+}
+
+.hr-clear-btn-icon {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.hr-clear-btn:active:not(:disabled) .hr-clear-btn-icon {
+  transform: scale(0.88);
+}
+
+.hr-clear-btn-enter-active,
+.hr-clear-btn-leave-active {
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+.hr-clear-btn-enter-from,
+.hr-clear-btn-leave-to {
+  opacity: 0;
+}
+
+.hr-clear-btn-enter-from .hr-clear-btn-icon,
+.hr-clear-btn-leave-to .hr-clear-btn-icon {
+  transform: scale(0.82);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hr-clear-btn-icon,
+  .hr-clear-btn-enter-active,
+  .hr-clear-btn-leave-active {
+    transition: none;
+  }
+
+  .hr-clear-btn:active:not(:disabled) .hr-clear-btn-icon {
+    transform: none;
+  }
+}
+</style>

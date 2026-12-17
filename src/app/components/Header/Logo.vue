@@ -1,11 +1,33 @@
 <template>
-  <NuxtLink to="/" class="max-sm:mb-4">
-    <h1 class="text-4xl font-medium dark:text-neutral-200">
+  <NuxtLink
+    to="/"
+    class="group inline-flex min-w-0 items-center gap-2 text-ink-1 no-underline transition-opacity hover:opacity-90 sm:gap-3"
+  >
+    <span
+      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-hr-s border border-line bg-surface-1 p-1.5 shadow-card"
+    >
       <img
         src="/logo.png"
-        width="32"
-        class="dark:bg mr-2 inline align-middle"
-      /><span class="align-middle">PhobosWG</span>
-    </h1>
+        alt="PhobosWG"
+        class="h-full w-full object-contain"
+      />
+    </span>
+    <span class="flex min-w-0 flex-col leading-none">
+      <span
+        class="truncate text-[17px] font-bold tracking-tight text-ink-1 sm:text-[20px]"
+      >
+        Phobos<span class="text-accent-ink">WG</span>
+      </span>
+      <span
+        v-if="globalStore.information?.currentRelease"
+        class="mt-1 truncate font-mono text-[10.5px] font-medium text-ink-3"
+      >
+        {{ globalStore.information.currentRelease }}
+      </span>
+    </span>
   </NuxtLink>
 </template>
+
+<script setup lang="ts">
+const globalStore = useGlobalStore();
+</script>

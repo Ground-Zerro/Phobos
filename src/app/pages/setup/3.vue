@@ -1,10 +1,10 @@
 <template>
-  <div>
-    <p class="text-center text-lg">
+  <div class="flex flex-col gap-5">
+    <p class="text-center text-sm leading-relaxed text-ink-3">
       {{ $t('setup.setupConfigDesc') }}
     </p>
-    <div class="mt-8 flex flex-col gap-3">
-      <div class="flex flex-col">
+    <form class="flex flex-col gap-4" @submit.prevent="submit">
+      <div class="flex flex-col gap-1.5">
         <FormFieldHeader
           id="host"
           :label="$t('general.host')"
@@ -15,16 +15,16 @@
           v-model.trim="host"
           name="host"
           type="text"
-          class="w-full"
+          class="font-mono"
           placeholder="vpn.example.com"
         />
       </div>
-      <div class="mt-4 flex justify-center">
-        <BaseButton variant="primary" @click="submit">
+      <div class="mt-2 flex justify-center">
+        <BaseButton variant="primary" size="lg" type="submit" class="w-full">
           {{ $t('general.continue') }}
         </BaseButton>
       </div>
-    </div>
+    </form>
   </div>
 </template>
 

@@ -1,13 +1,12 @@
 <template>
-  <div>
-    <p class="text-center text-lg">
+  <div class="flex flex-col gap-5">
+    <p class="text-center text-sm leading-relaxed text-ink-3">
       {{ $t('setup.tls.desc') }}
     </p>
 
     <TlsModeForm
       v-if="!restarting"
-      class="mt-6"
-      actions-class="flex justify-center"
+      actions-class="flex justify-center pt-1"
       :submitting="submitting"
       :submit-label="
         (mode) =>
@@ -16,45 +15,29 @@
       @submit="submit"
     />
 
-    <div v-else class="mt-8 flex flex-col items-center gap-6 text-center">
-      <svg
-        class="h-12 w-12 text-green-500"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
+    <div
+      v-else
+      class="hr-subcard flex flex-col items-center gap-4 p-6 text-center"
+    >
+      <span
+        class="flex h-12 w-12 items-center justify-center rounded-full border border-success-line bg-success-soft text-success-ink"
       >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-        />
-      </svg>
-      <p class="text-lg font-medium text-gray-800 dark:text-neutral-200">
+        <IconsShield class="size-6" />
+      </span>
+      <p class="text-base font-semibold text-ink-1">
         {{ $t('setup.tls.restarting') }}
       </p>
-      <p class="text-sm text-gray-500 dark:text-neutral-400">
+      <p class="text-xs leading-relaxed text-ink-3">
         {{ $t('setup.tls.redirectPrompt') }}
       </p>
       <a
         :href="httpsUrl"
-        class="inline-flex items-center gap-2 rounded-lg bg-red-800 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-red-700"
+        class="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-hr-m bg-accent px-6 text-sm font-semibold text-accent-on no-underline shadow-accent-glow transition-colors hover:bg-accent-hover"
       >
-        <svg
-          class="h-4 w-4"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-          />
-        </svg>
-        {{ $t('setup.tls.openLink') }}
-        <span v-if="countdown > 0" class="opacity-70">({{ countdown }})</span>
+        <span>{{ $t('setup.tls.openLink') }}</span>
+        <span v-if="countdown > 0" class="font-mono opacity-80">
+          ({{ countdown }})
+        </span>
       </a>
     </div>
   </div>

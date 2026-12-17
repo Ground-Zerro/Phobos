@@ -1,16 +1,16 @@
 <template>
   <button
-    class="inline-flex items-center gap-1 rounded p-2 align-middle text-xs transition"
-    :class="
-      isActive
-        ? 'bg-green-100 text-green-700 hover:bg-red-800 hover:text-white dark:bg-green-900 dark:text-green-300 dark:hover:bg-red-800 dark:hover:text-white'
-        : 'bg-gray-100 hover:bg-red-800 hover:text-white dark:bg-neutral-600 dark:text-neutral-300 dark:hover:bg-red-800 dark:hover:text-white'
-    "
+    type="button"
+    class="hr-icon-action gap-1.5 text-xs font-semibold"
+    :class="isActive ? 'hr-icon-action-ok px-2' : ''"
     :title="$t('client.copyInstallLink')"
+    :aria-label="$t('client.copyInstallLink')"
     @click="copyInstallLink"
   >
-    <IconsLink class="w-5 shrink-0" />
-    <span v-if="isActive" class="tabular-nums">{{ countdown }}</span>
+    <IconsLink class="size-[18px] shrink-0" />
+    <span v-if="isActive" class="font-mono text-[11px] tabular-nums">
+      {{ countdown }}
+    </span>
   </button>
 </template>
 

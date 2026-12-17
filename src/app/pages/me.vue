@@ -1,12 +1,19 @@
 <template>
-  <main>
+  <main class="flex flex-col gap-5">
     <Panel>
       <PanelHead>
         <PanelHeadTitle>
-          {{ $t('pages.me') }}
+          <IconsUserCircle class="size-5 text-accent-ink" />
+          <span>{{ $t('pages.me') }}</span>
+          <span
+            v-if="authStore.userData?.username"
+            class="hr-pill font-mono text-[11px]"
+          >
+            @{{ authStore.userData.username }}
+          </span>
         </PanelHeadTitle>
       </PanelHead>
-      <PanelBody class="dark:text-neutral-200">
+      <PanelBody class="flex flex-col gap-5">
         <FormElement @submit.prevent="submit">
           <FormGroup>
             <FormHeading>{{ $t('form.sectionGeneral') }}</FormHeading>
@@ -20,9 +27,14 @@
               v-model="email"
               :label="$t('user.email')"
             />
-            <FormSecondaryActionField type="submit" :label="$t('form.save')" />
+            <div class="col-span-full flex justify-end pt-1">
+              <BaseButton variant="primary" type="submit">
+                {{ $t('form.save') }}
+              </BaseButton>
+            </div>
           </FormGroup>
         </FormElement>
+
         <FormElement @submit.prevent="updatePassword">
           <FormGroup>
             <FormHeading>{{ $t('general.password') }}</FormHeading>
@@ -44,72 +56,126 @@
               autocomplete="new-password"
               :label="$t('general.confirmPassword')"
             />
-            <FormSecondaryActionField
-              type="submit"
-              :label="$t('general.updatePassword')"
-            />
+            <div class="col-span-full flex justify-end pt-1">
+              <BaseButton variant="accent" type="submit">
+                {{ $t('general.updatePassword') }}
+              </BaseButton>
+            </div>
           </FormGroup>
         </FormElement>
+
         <FormElement @submit.prevent>
           <FormGroup>
-            <FormHeading>{{ $t('general.2fa') }}</FormHeading>
+            <div
+              class="col-span-full mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5"
+            >
+              <h3 class="text-[15px] font-semibold tracking-tight text-ink-1">
+                {{ $t('general.2fa') }}
+              </h3>
+              <span
+                class="hr-pill"
+                :class="authStore.userData?.totpVerified ? 'hr-pill-ok' : ''"
+              >
+                <span
+                  class="hr-status-dot"
+                  :class="
+                    authStore.userData?.totpVerified ? 'hr-status-dot-ok' : ''
+                  "
+                />
+                {{
+                  authStore.userData?.totpVerified
+                    ? $t('client.enabled')
+                    : $t('general.disabled')
+                }}
+              </span>
+            </div>
+
             <div
               v-if="!authStore.userData?.totpVerified && !twofa"
-              class="col-span-2 flex flex-col"
+              class="col-span-full flex flex-col items-start gap-3"
             >
-              <FormSecondaryActionField
-                :label="$t('me.enable2fa')"
-                @click="setup2fa"
-              />
+              <BaseButton variant="accent" type="button" @click="setup2fa">
+                {{ $t('me.enable2fa') }}
+              </BaseButton>
             </div>
-            <div
-              v-if="!authStore.userData?.totpVerified && twofa"
-              class="col-span-2"
-            >
-              <p class="text-sm text-gray-500 dark:text-gray-400">
-                {{ $t('me.enable2faDesc') }}
-              </p>
-              <div class="mt-2 flex flex-col gap-2">
-                <img :src="twofa.qrcode" size="128" class="bg-white" />
-                <FormTextField
-                  id="2fakey"
-                  :model-value="twofa.key"
-                  :on-update:model-value="() => {}"
-                  :label="$t('me.2faKey')"
-                  :disabled="true"
-                />
-                <p class="text-sm text-gray-500 dark:text-gray-400">
-                  {{ $t('me.2faCodeDesc') }}
-                </p>
-                <FormTextField
-                  id="2facode"
-                  v-model="code"
-                  :label="$t('general.2faCode')"
-                />
-                <FormSecondaryActionField
-                  :label="$t('me.enable2fa')"
-                  @click="enable2fa"
-                />
+
+            <Transition name="hr-expand">
+              <div
+                v-if="!authStore.userData?.totpVerified && twofa"
+                class="hr-expand-wrap col-span-full"
+              >
+                <div class="hr-expand-inner flex flex-col gap-4">
+                  <p class="text-[13px] leading-relaxed text-ink-3">
+                    {{ $t('me.enable2faDesc') }}
+                  </p>
+
+                  <div
+                    class="w-fit rounded-hr-m border border-line bg-white p-3.5 shadow-card"
+                  >
+                    <img
+                      :src="twofa.qrcode"
+                      alt="2FA QR Code"
+                      class="h-40 w-40 object-contain"
+                    />
+                  </div>
+
+                  <div
+                    class="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-[minmax(190px,1fr)_minmax(0,1.45fr)] md:items-center"
+                  >
+                    <FormInfoField
+                      id="2fakey"
+                      :data="twofa.key"
+                      :label="$t('me.2faKey')"
+                    />
+                    <p class="col-span-full text-xs text-ink-3">
+                      {{ $t('me.2faCodeDesc') }}
+                    </p>
+                    <FormTextField
+                      id="2facode"
+                      v-model="code"
+                      :label="$t('general.2faCode')"
+                    />
+                  </div>
+
+                  <div class="flex justify-end">
+                    <BaseButton
+                      variant="primary"
+                      type="button"
+                      @click="enable2fa"
+                    >
+                      {{ $t('me.enable2fa') }}
+                    </BaseButton>
+                  </div>
+                </div>
               </div>
-            </div>
+            </Transition>
+
             <div
               v-if="authStore.userData?.totpVerified"
-              class="col-span-2 flex flex-col gap-2"
+              class="col-span-full flex flex-col gap-3"
             >
-              <p class="text-sm text-gray-500 dark:text-gray-400">
+              <p class="text-[13px] leading-relaxed text-ink-3">
                 {{ $t('me.disable2faDesc') }}
               </p>
-              <FormPasswordField
-                id="2fapassword"
-                v-model="disable2faPassword"
-                :label="$t('me.currentPassword')"
-                type="password"
-                autocomplete="current-password"
-              />
-              <FormSecondaryActionField
-                :label="$t('me.disable2fa')"
-                @click="disable2fa"
-              />
+              <div
+                class="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-[minmax(190px,1fr)_minmax(0,1.45fr)] md:items-center"
+              >
+                <FormPasswordField
+                  id="2fapassword"
+                  v-model="disable2faPassword"
+                  :label="$t('me.currentPassword')"
+                  autocomplete="current-password"
+                />
+              </div>
+              <div class="flex justify-end">
+                <BaseButton
+                  variant="danger-outline"
+                  type="button"
+                  @click="disable2fa"
+                >
+                  {{ $t('me.disable2fa') }}
+                </BaseButton>
+              </div>
             </div>
           </FormGroup>
         </FormElement>

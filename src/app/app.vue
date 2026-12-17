@@ -3,7 +3,7 @@
     <NuxtLayout>
       <NuxtPage />
       <ToastViewport
-        class="fixed bottom-0 right-0 z-[2147483647] m-0 flex w-[390px] max-w-[100vw] list-none flex-col gap-[10px] p-[var(--viewport-padding)] outline-none [--viewport-padding:_25px]"
+        class="fixed bottom-0 right-0 z-[2147483647] m-0 flex w-[380px] max-w-[100vw] list-none flex-col gap-2.5 p-4 outline-none sm:p-5"
       >
         <BaseToast ref="toastRef" />
       </ToastViewport>
@@ -20,7 +20,7 @@ useGlobalStore();
 
 useHead({
   bodyAttrs: {
-    class: 'bg-gray-50 dark:bg-neutral-800',
+    class: 'bg-canvas text-ink-1 antialiased',
   },
   link: [
     {

@@ -1,29 +1,29 @@
 <template>
-  <div class="relative mt-2 h-10 w-10 self-start rounded-full bg-gray-50">
+  <div class="relative h-10 w-10 shrink-0 self-start sm:self-center">
     <BaseAvatar :img="client.avatar" class="h-10 w-10">
-      <IconsAvatar class="h-6 w-6 text-gray-300" />
+      <IconsAvatar class="size-5 text-ink-3" />
     </BaseAvatar>
 
     <span
       v-if="active"
-      class="pointer-events-none absolute -bottom-1 -right-1 flex h-4 w-4"
+      class="pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5"
     >
       <span
-        class="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-60"
+        class="absolute inline-flex h-full w-full rounded-full bg-success opacity-60 motion-safe:animate-ping motion-reduce:opacity-35"
       />
       <span
-        class="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-60 [animation-delay:0.6s]"
+        class="absolute inline-flex h-full w-full rounded-full bg-success opacity-60 [animation-delay:0.6s] motion-safe:animate-ping motion-reduce:hidden"
       />
     </span>
 
     <Transition name="peer-dot">
-      <div
+      <span
         v-if="connected"
-        class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white dark:ring-neutral-800"
+        class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-success ring-2 ring-surface-1"
       />
-      <div
+      <span
         v-else
-        class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-gray-300 ring-2 ring-white dark:bg-neutral-600 dark:ring-neutral-800"
+        class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-ink-4/70 ring-2 ring-surface-1"
       />
     </Transition>
   </div>
@@ -34,12 +34,14 @@ const props = defineProps<{
   client: LocalClient;
 }>();
 
-const connected = computed(() =>
-  isPeerConnected({
-    latestHandshakeAt: props.client.latestHandshakeAt
-      ? new Date(props.client.latestHandshakeAt)
-      : null,
-  })
+const connected = computed(
+  () =>
+    props.client.enabled &&
+    isPeerConnected({
+      latestHandshakeAt: props.client.latestHandshakeAt
+        ? new Date(props.client.latestHandshakeAt)
+        : null,
+    })
 );
 
 const active = computed(
@@ -55,13 +57,20 @@ const active = computed(
 .peer-dot-enter-active,
 .peer-dot-leave-active {
   transition:
-    transform 0.3s ease,
-    opacity 0.3s ease;
+    transform var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out);
 }
 
 .peer-dot-enter-from,
 .peer-dot-leave-to {
   transform: scale(0);
   opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peer-dot-enter-active,
+  .peer-dot-leave-active {
+    transition: none;
+  }
 }
 </style>

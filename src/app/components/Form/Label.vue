@@ -1,5 +1,8 @@
 <template>
-  <RLabel :for="props.for" class="md:leading-[2.75rem]">
+  <RLabel
+    :for="props.for"
+    class="text-[13.5px] font-medium leading-snug text-ink-2"
+  >
     <slot />
   </RLabel>
 </template>

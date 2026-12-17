@@ -1,36 +1,57 @@
 <template>
-  <BaseDialog v-model:open="open">
+  <BaseDialog
+    v-model:open="open"
+    size="sm"
+    :trigger-aria-label="$t('client.showQR')"
+  >
     <template #trigger>
       <slot />
     </template>
+    <template #title>
+      <span class="truncate">{{ clientName ?? $t('client.showQR') }}</span>
+    </template>
     <template #description>
-      <div class="bg-white">
-        <img
-          ref="img"
-          :src="qrCode"
-          class="cursor-pointer"
-          :title="$t('copy.copyConfig')"
-          @click="copyConfig"
-        />
+      <div class="flex flex-col items-center gap-3">
+        <div
+          class="mx-auto w-fit rounded-hr-m border border-line bg-white p-4 shadow-card"
+        >
+          <img
+            ref="img"
+            :src="qrCode"
+            :alt="$t('client.showQR')"
+            class="h-60 w-60 cursor-pointer object-contain sm:h-64 sm:w-64"
+            :title="$t('copy.copyConfig')"
+            @click="copyConfig"
+          />
+        </div>
+        <p class="text-center text-xs text-ink-3">
+          {{ $t('copy.copyConfig') }}
+        </p>
       </div>
     </template>
     <template #actions>
       <BaseButton
-        class="flex items-center gap-2"
+        variant="accent"
+        size="sm"
         :title="$t('client.copyLink')"
         @click="copyLink"
       >
-        <IconsLink class="size-5" /> {{ $t('client.linkShort') }}
+        <IconsLink class="size-4" />
+        <span>{{ $t('client.linkShort') }}</span>
       </BaseButton>
       <BaseButton
-        class="flex items-center gap-2"
+        variant="fill"
+        size="sm"
         :title="$t('client.downloadPng')"
         @click="downloadPng"
       >
-        <IconsDownload class="size-5" /> PNG
+        <IconsDownload class="size-4" />
+        <span>PNG</span>
       </BaseButton>
       <DialogClose as-child>
-        <BaseButton>{{ $t('dialog.cancel') }}</BaseButton>
+        <BaseButton variant="ghost" size="sm">
+          {{ $t('dialog.cancel') }}
+        </BaseButton>
       </DialogClose>
     </template>
   </BaseDialog>

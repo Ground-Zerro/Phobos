@@ -22,7 +22,9 @@ export default defineNuxtConfig({
     classSuffix: '',
     cookieName: 'theme',
   },
-  css: ['~/app.css'],
+  tailwindcss: {
+    cssPath: '~/app.css',
+  },
   i18n: {
     langDir: 'locales/',
     experimental: {

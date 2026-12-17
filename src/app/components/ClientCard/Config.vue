@@ -2,10 +2,11 @@
   <a
     :href="`/api/client/${client.id}/package.tar.gz`"
     :download="filename"
-    class="inline-block rounded bg-gray-100 p-2 align-middle transition hover:bg-red-800 hover:text-white dark:bg-neutral-600 dark:text-neutral-300 dark:hover:bg-red-800 dark:hover:text-white"
+    class="hr-icon-action"
     :title="$t('client.downloadPackage')"
+    :aria-label="$t('client.downloadPackage')"
   >
-    <IconsDownload class="w-5" />
+    <IconsDownload class="size-[18px]" />
   </a>
 </template>
 

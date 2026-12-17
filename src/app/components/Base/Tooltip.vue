@@ -1,8 +1,8 @@
 <template>
-  <TooltipProvider>
+  <TooltipProvider :delay-duration="200">
     <TooltipRoot :open="open" @update:open="open = $event">
       <TooltipTrigger
-        class="mx-2 inline-flex h-4 w-4 items-center justify-center rounded-full text-gray-400 outline-none focus:shadow-sm focus:shadow-black"
+        class="ml-1.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-ink-4 outline-none transition-colors hover:bg-surface-3 hover:text-accent-ink focus-visible:ring-2 focus-visible:ring-accent/40"
         as-child
       >
         <button type="button" @click="open = !open">
@@ -11,11 +11,11 @@
       </TooltipTrigger>
       <TooltipPortal>
         <TooltipContent
-          class="select-none whitespace-pre-line rounded bg-gray-600 px-3 py-2 text-sm leading-none text-white shadow-lg will-change-[transform,opacity]"
-          :side-offset="5"
+          class="hr-popover z-[1100] max-w-xs select-none whitespace-pre-line rounded-hr-s border border-line-strong bg-surface-1 px-3 py-2 text-xs leading-relaxed text-ink-2 shadow-popover will-change-[transform,opacity]"
+          :side-offset="6"
         >
           {{ text }}
-          <TooltipArrow class="fill-gray-600" :width="8" />
+          <TooltipArrow class="fill-surface-1 stroke-line-strong" :width="10" />
         </TooltipContent>
       </TooltipPortal>
     </TooltipRoot>

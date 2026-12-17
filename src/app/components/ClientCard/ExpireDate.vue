@@ -1,7 +1,8 @@
 <template>
-  <div class="block text-xs text-gray-500 dark:text-neutral-400">
-    <span class="inline-block">{{ expiredDateFormat(client.expiresAt) }}</span>
-  </div>
+  <span class="inline-flex items-center gap-1.5 text-[11.5px] text-ink-4">
+    <span aria-hidden="true">·</span>
+    <span>{{ expiredDateFormat(client.expiresAt) }}</span>
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -14,7 +15,7 @@ function expiredDateFormat(value: string | null) {
   const dateTime = new Date(value);
   return dateTime.toLocaleDateString(locale.value, {
     year: 'numeric',
-    month: 'long',
+    month: 'short',
     day: 'numeric',
   });
 }

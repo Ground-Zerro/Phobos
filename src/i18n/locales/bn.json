@@ -39,7 +39,12 @@
     "confirmPassword": "পাসওয়ার্ড নিশ্চিত করুন",
     "loading": "লোড হচ্ছে...",
     "2fa": "দুই স্তরের যাচাইকরণ",
-    "2faCode": "TOTP কোড"
+    "2faCode": "TOTP কোড",
+    "disabled": "নিষ্ক্রিয়",
+    "close": "বন্ধ করুন",
+    "showPassword": "পাসওয়ার্ড দেখুন",
+    "hidePassword": "পাসওয়ার্ড লুকান",
+    "retry": "আবার চেষ্টা করুন"
   },
   "setup": {
     "welcome": "PhobosWG এর প্রথম সেটআপে স্বাগতম",
@@ -56,7 +61,11 @@
   },
   "layout": {
     "toggleCharts": "চার্ট দেখান/লুকান",
-    "donate": "ডোনেট"
+    "donate": "ডোনেট",
+    "primaryNav": "প্রধান নেভিগেশন",
+    "adminNav": "অ্যাডমিন বিভাগ",
+    "selectLanguage": "ভাষা নির্বাচন করুন",
+    "accountMenu": "অ্যাকাউন্ট মেনু"
   },
   "login": {
     "signIn": "সাইন ইন",
@@ -101,7 +110,17 @@
     "copyInstallLink": "Copy install command",
     "installLinkCopied": "Install command copied to clipboard",
     "installLinkFailed": "Failed to generate install link",
-    "downloadPackage": "Download install package"
+    "downloadPackage": "Download install package",
+    "download": "ডাউনলোড",
+    "upload": "আপলোড",
+    "clearSearch": "অনুসন্ধান মুছুন",
+    "edit": "ক্লায়েন্ট সম্পাদনা",
+    "online": "অনলাইন",
+    "offline": "অফলাইন",
+    "onlineWindowHint": "শেষ ৩ মিনিটের মধ্যে সক্রিয় বা হ্যান্ডশেক হয়েছে",
+    "staleWarning": "রিফ্রেশ করা যায়নি — সর্বশেষ আপডেট হওয়া ডেটা দেখানো হচ্ছে",
+    "lastUpdated": "আপডেট {time}",
+    "loadError": "ক্লায়েন্ট লোড করতে ব্যর্থ হয়েছে"
   },
   "dialog": {
     "change": "পরিবর্তন করুন",

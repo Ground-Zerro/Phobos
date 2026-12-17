@@ -7,7 +7,7 @@
       <IconsInfo class="size-4" />
     </BaseTooltip>
   </div>
-  <div class="my-auto">
+  <div class="flex items-center md:justify-end">
     <BaseSwitch :id="id" v-model="data" />
   </div>
 </template>

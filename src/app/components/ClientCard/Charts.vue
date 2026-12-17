@@ -1,20 +1,35 @@
 <template>
   <div
-    :class="`absolute bottom-0 left-0 right-0 z-0 h-6 ${globalStore.uiChartType === 'line' && 'line-chart'}`"
+    class="grid h-24 grid-cols-1 overflow-hidden rounded-hr-xs border border-line/70 bg-surface-2/70 sm:h-14 sm:grid-cols-2"
   >
-    <BaseChart
-      :options="chartOptions('tx')"
-      :series="client.transferTxSeries"
-    />
-  </div>
-  <div
-    :class="`absolute left-0 right-0 top-0 z-0 h-6 ${globalStore.uiChartType === 'line' && 'line-chart'}`"
-  >
-    <BaseChart
-      :options="chartOptions('rx')"
-      :series="client.transferRxSeries"
-      style="transform: scaleY(-1)"
-    />
+    <div
+      :class="`relative h-full border-b border-line/60 sm:border-b-0 sm:border-r ${globalStore.uiChartType === 'line' ? 'line-chart' : ''}`"
+    >
+      <span
+        class="pointer-events-none absolute left-2 top-1 z-10 font-mono text-[10px] font-semibold text-success-ink"
+        aria-hidden="true"
+      >
+        ↓ {{ $t('client.download') }}
+      </span>
+      <BaseChart
+        :options="chartOptions('tx')"
+        :series="client.transferTxSeries"
+      />
+    </div>
+    <div
+      :class="`relative h-full ${globalStore.uiChartType === 'line' ? 'line-chart' : ''}`"
+    >
+      <span
+        class="pointer-events-none absolute left-2 top-1 z-10 font-mono text-[10px] font-semibold text-accent-ink"
+        aria-hidden="true"
+      >
+        ↑ {{ $t('client.upload') }}
+      </span>
+      <BaseChart
+        :options="chartOptions('rx')"
+        :series="client.transferRxSeries"
+      />
+    </div>
   </div>
 </template>
 
@@ -47,12 +62,11 @@ const sharedOptions = computed(
       fill: {
         type: 'gradient',
         gradient: {
-          shade: 'dark',
+          shade: theme.value,
           type: 'vertical',
           shadeIntensity: 0,
-          gradientToColors: CHART_COLORS.gradient[theme.value],
-          inverseColors: false,
-          opacityTo: 0,
+          opacityFrom: 0.35,
+          opacityTo: 0.02,
           stops: [0, 100],
         },
       },
@@ -68,7 +82,7 @@ const sharedOptions = computed(
       legend: { show: false },
       grid: {
         show: false,
-        padding: { left: -10, right: 0, bottom: -15, top: -15 },
+        padding: { left: 0, right: 0, bottom: 0, top: 14 },
         column: { opacity: 0 },
         xaxis: { lines: { show: false } },
       },
@@ -87,6 +101,6 @@ function chartOptions(direction: 'tx' | 'rx') {
 
 <style scoped lang="css">
 .line-chart .apexcharts-svg {
-  transform: translateY(3px);
+  transform: translateY(2px);
 }
 </style>
